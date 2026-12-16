@@ -59,21 +59,28 @@ export class QrScreen implements Screen {
     if (!m) return [];
     const kind = this.app.qrKind;
     const { cols, rows } = qrTerminalSize(m);
-    const fits = cols <= w && rows <= h - 4;
     const inner = w - 2;
-    const out: string[] = [];
-    if (fits) {
-      const title = kind === "session" ? S.qrTitleSession : S.qrTitleTeam(kind === "red" ? S.teamRed : S.teamBlue);
-      for (const ln of wrap(title, inner)) out.push(" " + ansi.bold + ln + ansi.reset);
-      const pad = " ".repeat(Math.floor((w - cols) / 2));
-      for (const ln of renderQrLines(m)) out.push(pad + ln);
-    } else {
-      for (const ln of wrap(S.qrTooSmall(cols, rows + 5), inner)) out.push(" " + ln);
-    }
+    // the saved paths always win: reserve their (wrapped) lines first, everything else gets what is left
+    const tail: string[] = [];
     if (this.files) {
-      out.push(" " + S.qrSaved);
-      for (const p of [this.files.png, this.files.svg]) for (const ln of wrap(p, inner)) out.push(" " + ln);
+      tail.push(" " + S.qrSaved);
+      for (const p of [this.files.png, this.files.svg]) for (const ln of wrap(p, inner)) tail.push(" " + ln);
     }
+    const avail = Math.max(0, h - tail.length);
+    const title = kind === "session" ? S.qrTitleSession : S.qrTitleTeam(kind === "red" ? S.teamRed : S.teamBlue);
+    const titleLines = wrap(title, inner);
+    const head: string[] = [];
+    if (cols <= w && rows + titleLines.length <= avail) {
+      for (const ln of titleLines) head.push(" " + ansi.bold + ln + ansi.reset);
+      const pad = " ".repeat(Math.floor((w - cols) / 2));
+      for (const ln of renderQrLines(m)) head.push(pad + ln);
+    } else if (cols <= w && rows <= avail) {
+      const pad = " ".repeat(Math.floor((w - cols) / 2));
+      for (const ln of renderQrLines(m)) head.push(pad + ln);
+    } else {
+      for (const ln of wrap(S.qrTooSmall(cols, rows + 2 + tail.length), inner).slice(0, avail)) head.push(" " + ln);
+    }
+    const out = [...head, ...tail];
     return out;
   }
 

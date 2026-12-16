@@ -39,10 +39,18 @@ const flat = (s: string) => s.replace(/\s+/g, "");
 { // long paths wrap instead of clipping (F2)
   const { app, term } = await show("red"); term.cols = 60;
   assert.ok(flat(text(app)).includes(flat((app.screens.qr as QrScreen).files!.png))); }
+{ // long qr_dir at 80 cols: full paths always visible, QR barely fits or message is cut (F-long)
+  const long = join(mkdtempSync(join(tmpdir(), "tft-")), ".local/share/tftimer-tui/qr/with/a/deeper/directory/tree");
+  for (const rowsN of [24, 28, 30, 32, 34, 36, 40, 60]) {
+    const { app, term } = await show("session"); term.cols = 80; term.rows = rowsN;
+    app.deps.config.qrDir = long; await app.navigate("qr");
+    const q = app.screens.qr as QrScreen; const fr = app.frame().join("\n");
+    assert.ok(flat(fr).includes(flat(q.files!.png)) && flat(fr).includes(flat(q.files!.svg)), "paths @" + rowsN);
+  } }
 { // qr too small: message instead of the QR, files still listed
-  const { app, term } = await show("session"); term.cols = 30; term.rows = 12;
+  const { app, term } = await show("session"); term.cols = 60; term.rows = 12;
   const t = text(app);
-  assert.ok(flat(t).includes(flat("Enlarge the terminal to 45×28"))); assert.ok(!t.includes("▀"));
+  assert.ok(flat(t).includes(flat("Enlarge the terminal to 45×"))); assert.ok(!t.includes("▀"));
   const q = app.screens.qr as QrScreen;
   assert.ok(flat(t).includes(flat(q.files!.png)) && flat(t).includes(flat(q.files!.svg))); }
 { // unwritable qr_dir: QR still shown, error in status
