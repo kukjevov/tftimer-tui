@@ -178,11 +178,46 @@ Mock server for development: see `README.md` (Development section). Use `TFTIMER
 - Favorites are local (`favorites.json`); `qr_dir` comes only from env/config (the UI never changes it).
 - The session start clears the draft's new players and refetches the roster.
 - Live shows only matches recorded in this TUI run.
-- Known minor gaps, deferred: Teams search-mode help and empty-list text are literals outside `S`; the win-chance value
-  can stay stale for a moment after swap/shuffle; a pane shorter than the path tail still cuts paths; `herdr` missing in
-  the action exits silently with status 0.
+- Win chance: `POST /elo/predict` only, no local Elo fallback (unlike mobile). Unknown (new player or predict error) shows `–`.
+  Teams sends the newest session's id as `session_id` (mobile "season stand-in"); Live sends the live session's id.
+- Balance seeds D/A only from the previous slot roles (players' preferred positions are ignored); it refuses to run when a
+  player has no server id, and any predict error aborts it.
+- Session QR / team QR need server ids for every slot involved; players added as new block the QR with a message.
+- "Use last lineup" maps the newest session's `lineup`: a team with exactly one defence + one attack uses those roles,
+  otherwise team1 [0→RD, 1→RA] and team2 [0→BD, 1→BA].
+- Swap sides = `[s3, s2, s1, s0]`; switch roles = `[s1, s0, s3, s2]`.
+- `open-ui` always opens a new tab (jiratui style, no single-instance reuse) and renames pane and tab to `tftimer`.
+- Picker `esc` clears a non-empty query first, then goes back to Home.
+- Design and plan (history): `docs/superpowers/specs/2026-12-16-tftimer-tui-design.md`,
+  `docs/superpowers/plans/2026-12-16-tftimer-tui.md`.
+
+## Known gaps (deferred minors from the v0.1.0 reviews)
+
+None blocks use; pick them up when touching the area.
+
+- Layout: panes under ~20 rows clip the Live score block; a pane shorter than the QR path tail still cuts paths;
+  `qrTooSmall` height arithmetic is off by one; the SVG caption is not fitted to the image width.
+- Copy outside `S`: Live `… N earlier`, API fallbacks `Invalid response from the server.` / `Request failed (HTTP n).`.
+- Picker: the cursor-row highlight is reset by the inner badge `ansi.reset`; `n` on the Favorites tab adds a player that is
+  not visible there (no id); no test for scrolling.
+- Robustness: `loadConfig` can throw if the config path is unreadable/a directory; `favorites.toggle` can throw on an
+  unwritable dir; a server response of the wrong JSON shape surfaces as `TypeError` (→ `S.loadFailed`) instead of
+  `ApiError`; `encodeURIComponent` throws on a name with a lone UTF-16 surrogate (Dart writes U+FFFD); a QR payload over
+  capacity blanks the QR view with only `Couldn't load.`; `herdr` missing in `open-ui` exits silently with status 0;
+  bare `catch` blocks in `src/session.ts` also swallow non-API errors.
+- Teams: an extra predict call runs after Balance (result is already known).
+- Tests: `test/support/fakeApi.ts` returns shared fixture objects (mutations leak between tests); no mapping tests for
+  `sessions()` / `session()` / `setLineup()`; the app status-bar test says 80 cols but runs at 100;
+  `scripts/test.mjs` may print a stale PASS line after a bundle failure (exit code is still 1).
+- Not verified on hardware: scanning the terminal QR / printed PNG with the phone app (UTF-8 names), and a real Herdr run.
 
 ## Changelog
+
+### 2026-12-16 docs
+
+- Recorded the v0.1.0 builder decisions and the deferred review minors (sections Decisions, Known gaps); removed the
+  build scratch folder `.superpowers/sdd/2026-12-16-tftimer-tui/`. Local config created at `~/.config/tftimer-tui/config.yaml`
+  (server `https://tftimer.win/`, no key).
 
 ### 2026-12-16 v0.1.0
 
