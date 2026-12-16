@@ -1,15 +1,15 @@
 # TFTimer TUI
 
 A terminal UI and [Herdr](https://herdr.dev) plugin (`community.tftimer`) for the
-[TFTimer](https://tftimer.win) foosball app. Before a game you pick 4 players, then either:
+[TFTimer](https://tftimer.win) foosball app. One tabbed screen: you pick the players once, and the tabs use that selection.
 
-- show a **Team QR** (Red or Blue) or a **Session QR** that people scan with the TFTimer mobile app, or
-- **start a session** in the TUI and record match results there.
+1. **New session / Live session**: start a session with the 4 picked players, or, when a session is already running on the server, show it live (matches, Elo change per player, win chance) and record results.
+2. **Session QR**: a QR code that people scan with the TFTimer mobile app.
+3. **Team Red QR** and 4. **Team Blue QR**: a team QR for the mobile app.
 
 QR codes are drawn in the terminal and saved as `.png` and printable `.svg` files; the paths are shown on screen.
 
-Player selection works like the mobile app: search, Recent and Favorites tabs, 4 slots
-(Red Defense, Red Attack, Blue Attack, Blue Defense), "Use last lineup" and "+ Add as new player".
+The player table has five columns (Red Defense, Red Attack, name, Blue Attack, Blue Defense), search, and the same slot rules as the mobile app.
 
 ## Install
 
@@ -54,12 +54,10 @@ Copy `config.example.yaml` to get started. It is a flat `key: value` file.
 | Key | Env override | Default | Meaning |
 |---|---|---|---|
 | `server` | `TFTIMER_SERVER` | `https://tftimer.win` | API base URL |
-| `api_key` | `TFTIMER_API_KEY` | none | `tft_…` key from the web app. Needed only to start a session or record results. Never logged or shown. |
+| `api_key` | `TFTIMER_API_KEY` | none | `tft_…` key from the web app. Needed only to start a session, record results or end a session. Never logged or shown. |
 | `qr_dir` | `TFTIMER_QR_DIR` | `$XDG_DATA_HOME/tftimer-tui/qr` → `~/.local/share/tftimer-tui/qr` | Where QR files are saved. `~` is expanded, and the directory is created if missing. |
 
-Favorites are stored in `<config dir>/favorites.json` (a JSON array of player ids).
-
-Without an API key the QR features still work. The UI tells you that a key is needed to start a session.
+Without an API key the QR tabs and the Live view work anonymously (the live session is public). A key is needed to start sessions, record results and end sessions; the UI tells you so.
 
 ## QR files
 
@@ -70,8 +68,7 @@ tftimer-<team|session>-<name slugs>-<yyyymmdd-HHMMSS>.png
 tftimer-<team|session>-<name slugs>-<yyyymmdd-HHMMSS>.svg
 ```
 
-The PNG is 8 px per module with a white quiet zone. The SVG is printable and has the player names and
-roles as a caption. If the files cannot be written, the QR is still shown with the error.
+The PNG is 8 px per module with a white quiet zone. The SVG is printable and carries the caption of the mobile QR card: `TFTIMER TEAM` with `<name> · Defense` / `<name> · Attack` (no team name), or `TFTIMER SESSION` with both teams. The PNG is the QR only. If the files cannot be written, the QR is still shown with the error.
 
 QR payloads match the mobile app byte for byte:
 
@@ -83,34 +80,40 @@ The QR view asks you to enlarge the terminal if the code does not fit.
 
 ## Keys
 
-Global: `ctrl+c` always quits, even while loading.
+`ctrl+c` always quits, even while loading.
 
-**Home**
-- `j`/`↓`, `k`/`↑` move · `⏎` choose · `q` quit
+**Layout:** tab bar `1 New session · 2 Session QR · 3 Team Red QR · 4 Team Blue QR` (tab 1 reads `Live session` while a session is live), then the player table or the tab content, and a footer with the selected players.
 
-**Picker** (player selection)
-- `j`/`↓`, `k`/`↑` move · `a` Red Defense · `s` Red Attack · `d` Blue Attack · `f` Blue Defense (press again to clear)
-- `/` search (type to filter, `⏎`/`esc` done) · `tab` Recent/Favorites · `*` favorite · `l` last lineup · `n` add new player
-- `⏎` continue (only with all 4 slots filled) · `esc` back · `q` quit
+**Global (not while searching)**
+- `1`-`4` choose a tab · `h`/`l` previous/next tab · `tab` next tab · `q` quit
 
-**Teams**
-- `a`/`s`/`d`/`f` pick a slot, then another slot to swap · `x` shuffle · `b` balance
-- `⏎` start session · `r` Red QR · `u` Blue QR · `o` Session QR · `c` change players · `esc` back · `q` quit
+**Player table** (tab 1 without a live session, and the QR tabs before a QR is shown)
+- `j`/`↓`, `k`/`↑` move · `a` Red Defense · `s` Red Attack · `d` Blue Attack · `f` Blue Defense (same slot again clears it)
+- `/` search · `esc` clears a filter · `⏎` runs the tab action · `u` (tab 1) refreshes / re-detects the live session
+- Tab 1 `⏎` starts a session and needs 4 players and an API key. Session QR needs 4 players. Team QR tabs need only their pair of players.
 
-**QR view**
-- `r` Red QR · `u` Blue QR · `o` Session QR · `esc` back · `q` quit
+**Search**
+- Type to filter (digits, `h`, `l`, `q`, `tab` go to the query, they never switch tabs or quit) · `⏎` done · `esc` clears
 
-**Live** (session in progress)
-- `m` record result, then `0`-`9` scores, `tab` next field, `⏎` save, `esc` cancel
-- `w` switch roles · `x` swap sides · `e` end session (asks `y`/`n`) · `q` quit
+**QR tab** (QR shown)
+- `esc` back to the table · `1`-`4` / `h`/`l` / `tab` switch tab · `q` quit. The files are written once per `⏎`.
+
+**Live** (tab 1 with a live session)
+- `r` record result · `e` end session (asks `y`/`n`) · `u` refresh · `1`-`4` / `h`/`l` / `tab` switch tab · `q` quit
+- There is no automatic polling; press `u` to refresh. A session that is not 2 + 2 is shown read-only.
 - Matches cannot be edited or deleted here. Fix a wrong result in the web app.
+
+**Record dialog**
+- `0`-`9` scores · `tab` next field · `⏎` save · `esc` cancel
+
+A session counts as live when it is the newest on the server, ongoing, and started at most 6 hours ago.
 
 ## Development
 
 ```bash
 npm run typecheck    # tsc --noEmit
 npm test             # all test/*.test.ts (esbuild bundle + node:assert)
-npm test -- picker   # one file: PASS picker.test.ts
+npm test -- homeTabs # one file: PASS homeTabs.test.ts
 npm run build        # bundle into dist/
 npm run dev          # node dist/tui.js
 ```
@@ -130,10 +133,11 @@ cd ~/git/tftimer-tui
 TFTIMER_SERVER=http://localhost:8787 TFTIMER_API_KEY=<the TFT_MOCK_USER_KEY value> node dist/tui.js
 ```
 
-`npm run e2e` runs an end-to-end smoke test (`scripts/e2e.mjs`) against the mock server. It needs `TFTIMER_E2E_SERVER` (a `localhost` URL) and `TFTIMER_E2E_KEY` (the mock user key) and is not part of `npm test`.
+`npm run e2e` runs an end-to-end smoke test (`scripts/e2e.mjs`) against the mock server: tabbed home, pick players, QR tabs, start a session, record a result, commit-then-timeout double-save guard, an anonymous second app that sees the live session, `u` refresh, end session. It needs `TFTIMER_E2E_SERVER` (a `localhost` URL) and `TFTIMER_E2E_KEY` (the mock user key) and is not part of `npm test`.
 
 ## Docs
 
 - Design: `docs/superpowers/specs/2026-12-16-tftimer-tui-design.md`
 - Plan: `docs/superpowers/plans/2026-12-16-tftimer-tui.md`
+- Home tabs design: `docs/superpowers/specs/2026-12-17-home-tabs-design.md`
 - Project handoff and changelog: `CONTEXT.md`
