@@ -220,6 +220,8 @@ export class App {
    */
   async refreshWinChance(lineup: Lineup, sessionId?: number): Promise<void> {
     const seq = ++this.winChanceSeq;
+    this.winChance = null;
+    this.requestRender();
     const sid = sessionId ?? this.draft.lastSession?.id;
     const chance = await predictLineup(lineup, (t1, t2) => this.deps.api.predict(t1, t2, sid));
     if (seq !== this.winChanceSeq) return;

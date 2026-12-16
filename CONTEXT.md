@@ -193,3 +193,4 @@ Mock server for development: see `README.md` (Development section). Use `TFTIMER
 - Config file + env overrides, favorites file, double-save guard, terminal restore on every exit path.
 - Docs: `README.md`, `config.example.yaml` (placeholder key only), `AGENTS.md`, `CONTEXT.md`.
 - E2E smoke against the mobile mock server (`npm run e2e`, `scripts/e2e.mjs`, `test/e2e/mock.e2e.ts`); refuses non-local hosts.
+- Final-review fixes: bracketed paste is collected by `keyDecoder` (`src/term.ts`) into one `paste` key (`seq` = text); screens ignore it, Picker search appends it (control chars stripped), so pasted text never runs as commands. Picker uses `S.helpSearch`/`S.noPlayers`; `refreshWinChance` clears `winChance` first; ending a session shows `S.endingSession`; `guardTerminal` always calls `exit` (try/finally) and handles SIGHUP (129); `engines.node >=18`; README e2e wording fixed.

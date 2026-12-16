@@ -2,6 +2,9 @@
   "name": "herdr-plugin-tftimer",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "description": "Herdr plugin: TFTimer TUI (pick players, team/session QR, live session)",
   "scripts": {

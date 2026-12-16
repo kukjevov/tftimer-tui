@@ -73,6 +73,12 @@ import { K, key, makeApp, text } from "./support/term";
   assert.equal(app.winChance, null);
   await app.refreshWinChance([P.roman, P.buko, P.peter, { name: "New" }]); assert.equal(app.winChance, null); }
 
+// stale win chance is cleared at the start of a refresh
+{ const { app } = makeApp(); await app.navigate("home");
+  const lu: [typeof P.roman, typeof P.buko, typeof P.peter, typeof P.laco] = [P.roman, P.buko, P.peter, P.laco];
+  await app.refreshWinChance(lu); assert.ok(app.winChance !== null);
+  const p = app.refreshWinChance(lu); assert.equal(app.winChance, null); await p; assert.ok(app.winChance !== null); }
+
 // F8
 { const { app } = makeApp();
   app.draft.newPlayers = [{ name: "New" }]; app.draft.roster = [{ id: 1, name: "A", lastPlayed: null }];

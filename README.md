@@ -130,7 +130,7 @@ cd ~/git/tftimer-tui
 TFTIMER_SERVER=http://localhost:8787 TFTIMER_API_KEY=<the TFT_MOCK_USER_KEY value> node dist/tui.js
 ```
 
-The end-to-end smoke test against the mock server is added in Task 18 (`scripts/e2e.mjs`).
+`npm run e2e` runs an end-to-end smoke test (`scripts/e2e.mjs`) against the mock server. It needs `TFTIMER_E2E_SERVER` (a `localhost` URL) and `TFTIMER_E2E_KEY` (the mock user key) and is not part of `npm test`.
 
 ## Docs
 
