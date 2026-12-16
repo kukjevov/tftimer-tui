@@ -78,3 +78,8 @@ import { K, key, makeApp, text } from "./support/term";
   app.draft.newPlayers = [{ name: "New" }]; app.draft.roster = [{ id: 1, name: "A", lastPlayed: null }];
   app.sessionStarted(); assert.deepEqual(app.draft.newPlayers, []); assert.equal(app.draft.roster, null); }
 console.log("app ok");
+{ // status keeps its full text at 80 cols; help is the part truncated (but not dropped)
+  const { app } = makeApp(); await app.navigate("home");
+  const long = S.qrNeedsIds(["Newbie", "Zed", "Another"]); app.status = long;
+  const bar = text(app).split("\n")[39]!;
+  assert.ok(bar.includes(long), bar); assert.ok(bar.includes("j/k")); }

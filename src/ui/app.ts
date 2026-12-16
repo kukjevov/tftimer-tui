@@ -113,10 +113,13 @@ export class App {
 
   private statusBar(cols: number): string {
     const status = this.loading ? `⏳ ${this.status}` : this.status;
-    const statusW = Math.min(visibleWidth(status), Math.floor(cols / 2));
-    const left = " " + truncate(status, Math.max(0, statusW));
+    const helpRaw = this.screens[this.view].help();
+    // status has priority; help keeps a small minimum (or its full width if shorter) and is truncated
+    const minHelp = Math.min(visibleWidth(helpRaw), 12);
+    const statusW = Math.max(0, Math.min(visibleWidth(status), cols - minHelp - 3));
+    const left = " " + truncate(status, statusW);
     const helpW = Math.max(1, cols - visibleWidth(left) - 2);
-    const help = styleHelp(truncate(this.screens[this.view].help(), helpW), STATUS_BG);
+    const help = styleHelp(truncate(helpRaw, helpW), STATUS_BG);
     const gap = Math.max(1, cols - visibleWidth(left) - visibleWidth(help) - 1);
     return ansi.bg(STATUS_BG) + left + ansi.bg(STATUS_BG) + " ".repeat(gap) + help + ansi.reset;
   }
