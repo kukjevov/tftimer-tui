@@ -1,0 +1,18 @@
+# TFTimer TUI — sample config.
+# Copy to one of:
+#   $TFTIMER_TUI_CONFIG_FILE
+#   $XDG_CONFIG_HOME/tftimer-tui/config.yaml
+#   ~/.config/tftimer-tui/config.yaml
+#
+# Every key can also be supplied via env vars (TFTIMER_SERVER,
+# TFTIMER_API_KEY, TFTIMER_QR_DIR). Env wins over this file.
+
+server: 'https://tftimer.win'
+
+# API key from the TFTimer web app (tft_…). Needed only to start a session
+# and record results. QR codes work without it.
+api_key: ''
+
+# Where QR PNG/SVG files are saved. Default: $XDG_DATA_HOME/tftimer-tui/qr
+# (fallback ~/.local/share/tftimer-tui/qr). `~` is expanded.
+# qr_dir: '~/Documents/tftimer-qr'

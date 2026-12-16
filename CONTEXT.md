@@ -1,0 +1,184 @@
+# tftimer-tui (Herdr plugin) — context handoff
+
+Compact state of the project so a new agent can continue without reading the whole codebase.
+If this file disagrees with the code, the code wins. Update this file when behaviour changes
+(see `AGENTS.md`).
+
+## What this is
+
+A terminal UI for the TFTimer foosball app, packaged as a Herdr plugin `community.tftimer`.
+Before a game the user picks 4 players, then either shows a **Team QR** / **Session QR** for the
+TFTimer mobile app to scan, or **starts a session** in the TUI and records match results.
+
+- **Location:** `/home/kukko/git/tftimer-tui`, branch `feat/v1`.
+- **Language:** TypeScript (strict, ESM), bundled by esbuild into `dist/` for Node ≥ 18. **No runtime dependencies.**
+- **UI:** hand-rolled ANSI TUI cloned from jiratui (`~/git/pi/pi-herdr-plugin-jiratui`): raw mode, alt screen,
+  row-diff renderer, `App` class with a view enum, key router, loading guard, coalesced render.
+- **Specs:** `docs/superpowers/specs/2026-12-16-tftimer-tui-design.md` (authoritative),
+  `docs/superpowers/plans/2026-12-16-tftimer-tui.md` (plan).
+
+## Sibling projects
+
+- `~/git/tftimer`: backend (Rust/Actix). Production `https://tftimer.win`. Bearer `tft_…` keys. All GETs are public,
+  `POST /elo/predict` is public, every other write needs a key.
+- `~/git/tftimer-mobile`: Flutter app. **Behaviour contract** for player selection and QR formats.
+  - `lib/domain/team_code.dart`, `lib/domain/session_link.dart` (QR codecs)
+  - `lib/features/lineup/lineup_draft.dart` (slot assign rules)
+  - `lib/ui/strings.dart` (copy)
+  - `tool/mock_server`: Dart mock of the API, port **8787**, keys from env `TFT_MOCK_USER_KEY`, `TFT_MOCK_ADMIN_KEY`, `TFT_MOCK_EVENT_KEY` (see its README).
+
+## Module map (`src/`)
+
+| File | Role |
+|---|---|
+| `strings.ts` | `S`: all user-visible copy |
+| `config.ts` | config path resolution, flat-YAML parser, env overrides, `expandHome`, `configDir`, `defaultQrDir` |
+| `favorites.ts` | `fileFavorites()` store (`<configDir>/favorites.json`) |
+| `api.ts` | `TftimerApi` (fetch-injected, timeout, `ApiError`, `userMessage`) |
+| `domain/types.ts` | shared types and slot helpers |
+| `domain/teamCode.ts`, `domain/sessionLink.ts` | QR payload codecs (match the mobile app) |
+| `domain/lineup.ts` | assign / swap / shuffle / roles / sides / `lineupFromSession` |
+| `domain/roster.ts` | recent sort, search, add-new rules |
+| `domain/balance.ts` | splits, seeding, win chance, balance |
+| `domain/score.ts` | `winnerFor`, `parseScore` |
+| `domain/time.ts` | server time parsing, clock formatting |
+| `qr/matrix.ts` | `qrcode-generator` (bundled) → boolean matrix, UTF-8 bytes, EC level M |
+| `qr/terminal.ts` | half-block rendering with quiet zone |
+| `qr/png.ts` | grayscale PNG with `zlib` + crc32 |
+| `qr/svg.ts` | printable SVG with caption |
+| `qr/files.ts` | name slugs, `qrFileBase`, `saveQr` (mkdir -p) |
+| `herdr.ts` | herdr CLI argument helpers |
+| `action-open-ui.ts` | action entrypoint (`open-ui`): opens the `ui` pane, renames pane/tab `tftimer` |
+| `term.ts` | `Terminal`, `Key`, ANSI helpers, `guardTerminal` (restores the terminal on every exit path) |
+| `ui/theme.ts` | team colours (Red `#ff6474`, Blue `#62aaff`; 24-bit or 256-colour `204`/`75`) |
+| `session.ts` | `SessionService` with the double-save guard |
+| `ui/app.ts` | `App` core: view enum, key routing, loading guard, `Screen` contract, `openQr`, win-chance refresh |
+| `ui/screens/home.ts` | Home |
+| `ui/screens/picker.ts` | Picker |
+| `ui/screens/teams.ts` | Teams |
+| `ui/screens/qr.ts` | QR view |
+| `ui/screens/live.ts` | Live |
+| `tui.ts` | entrypoint: config → `TftimerApi` → `Terminal` → `guardTerminal` → `App.run()` |
+
+Build: `scripts/build.mjs` bundles `src/tui.ts` → `dist/tui.js` and `src/action-open-ui.ts` → `dist/action-open-ui.js`
+(`--platform=node --format=esm --target=node18`, with a `createRequire` banner).
+Tests: `scripts/test.mjs` bundles and runs each `test/*.test.ts`.
+
+## Screens and keys
+
+Slot order everywhere: `[0 Red Defense, 1 Red Attack, 2 Blue Attack, 3 Blue Defense]`. team1 = Red, team2 = Blue.
+
+Flow: **Home** (Start session · Team QR · Session QR · Quit) → **Picker** → **Teams** → **QR view** or **Live**.
+Home's three entries all go to the Picker and only change the default action offered on Teams.
+
+- **Global:** `ctrl+c` always quits (even while loading). Errors show in the status bar.
+- **Home:** `j`/`k` (and `↓`/`↑`) move, `⏎` choose, `q` quit.
+- **Picker:** `j`/`k` move; `a` `s` `d` `f` assign to RD / RA / BA / BD (same slot again clears it; a player already placed moves, swap rule as mobile `assign`); `/` search (typing goes to the query, `⏎`/`esc` leave search); `tab` Recent/Favorites; `*` favourite; `l` last lineup; `n` add search text as a new player; `⏎` continue (only with 4 players); `esc` back; `q` quit.
+- **Teams:** `a`/`s`/`d`/`f` select a slot, a second slot swaps; `x` shuffle; `b` balance; `⏎` start session (or the default action); `r` Red QR; `u` Blue QR; `o` Session QR; `c` change players; `esc` back; `q` quit.
+- **QR view:** `r` Red QR; `u` Blue QR; `o` Session QR; `esc` back; `q` quit.
+- **Live:** `m` record result (score mode: `0-9`, `tab` next field, `⏎` save, `esc` cancel); `w` switch roles; `x` swap sides; `e` end session (asks `y`/`n`); `q` quit. No match edit/delete; no quit warning.
+
+## API endpoints used
+
+Base URL = `server` (trailing `/` stripped). Writes send `Authorization: Bearer <api_key>`; without a key a write fails
+locally with a "key needed" message and no request is sent. The key is never logged.
+
+| Call | Method + path | Body / notes |
+|---|---|---|
+| players | `GET /players` | rows → `{id, name, last_played}` |
+| sessions | `GET /sessions?limit=N` | `N=1` for "Use last lineup" |
+| session detail | `GET /sessions/{id}` | `{session, matches, match_count}` |
+| predict | `POST /elo/predict` | `{team1:[ids], team2:[ids], session_id?}` → `team1_win_prob`; public |
+| create session | `POST /sessions` | `{team1:[{name,position}], team2:[…]}`, `position` = `defence`/`attack`; unknown names are created by the server |
+| set lineup | `PUT /sessions/{id}/lineup` | same team body as above |
+| record match | `POST /sessions/{id}/matches` | `{team1, team2, score:{team1,team2}, winner?}` — `winner` omitted on draw |
+| end session | `PATCH /sessions/{id}` | `{}`; server computes duration |
+
+Not used: `/teams/balance`, scanning, events.
+
+## QR formats and files
+
+- **Team QR** payload: `tftimer-team:1:` + `{"p":[{"id":<D id>,"n":"<D name>","r":"D"},{"id":<A id>,"n":"<A name>","r":"A"}]}`.
+  Exactly 2 entries, one D and one A, positive distinct ids. Red = slots 0/1, Blue = slots 2/3.
+- **Session QR**: `tftimer://app/new-session?v=1&rd=<id>:<encodeURIComponent(name)>&ra=…&ba=…&bd=…`. Empty slots omitted.
+  At least one filled slot with an existing id.
+- QR needs players that exist on the server (`id` set). A player only added as new blocks the QR with
+  `S.qrNeedsIds`.
+- Encoding: error correction **M**, automatic version, byte mode with **UTF-8** bytes (`qrcode-generator` default keeps
+  only the low byte per char, so `qr/matrix.ts` converts).
+- Terminal: half blocks `▀▄█`, quiet zone 4 modules. If the pane is too small, the QR view shows the required size
+  (`S.qrTooSmall`) and still shows the file paths.
+- Files: `<qr_dir>/tftimer-<team|session>-<name slugs>-<yyyymmdd-HHMMSS>.png|.svg`. PNG = 8-bit grayscale, 8 px per module,
+  4-module white quiet zone. SVG = printable with names/roles caption. `qr_dir` is created recursively.
+  If writing fails, the QR is still shown with `S.qrSaveFailed`.
+
+## Config
+
+Config file: `$TFTIMER_TUI_CONFIG_FILE` → `$XDG_CONFIG_HOME/tftimer-tui/config.yaml` → `~/.config/tftimer-tui/config.yaml`.
+Keys: `server` (default `https://tftimer.win`), `api_key`, `qr_dir` (default `$XDG_DATA_HOME/tftimer-tui/qr` →
+`~/.local/share/tftimer-tui/qr`, `~` expanded). Env overrides: `TFTIMER_SERVER`, `TFTIMER_API_KEY`, `TFTIMER_QR_DIR`.
+Favorites: `<configDir>/favorites.json` (JSON array of ids; missing or corrupt ⇒ empty). Sample: `config.example.yaml`.
+The parser is a flat `key: value` subset (no YAML dependency).
+
+## Error handling
+
+- `api.ts` maps failures to `ApiError`; `userMessage(e)` gives the user text (`S.noConnection`, `S.timeout`,
+  `S.serverError`, `S.notFound`, `S.keyRejected`, …). Non-API errors fall back to `S.loadFailed`.
+- Double-save guard (`session.ts`): a retryable failure (timeout, network, 5xx) on `POST /sessions` or
+  `POST …/matches` shows `S.saveFailed`. Before any retry the service checks `GET /sessions/{id}` / the newest
+  session, so a retry never creates a duplicate session or match. Pressing `⏎` twice while saving sends one POST.
+- `guardTerminal` restores the terminal on quit, Ctrl+C, SIGTERM, uncaught exception and unhandled rejection.
+  Exceptions inside an async key handler are shown in the status bar; the app keeps running.
+
+## Testing
+
+- Unit and widget tests: `test/*.test.ts`, `node:assert/strict`, run by `npm test` (`scripts/test.mjs`). Single file:
+  `npm test -- <name>` → `PASS <name>.test.ts`.
+- Fakes in `test/support/`: `FakeApi` (records calls; implements the API client interface), `StubTerm` (captures frames
+  instead of a real terminal), `key()`/`K` key builders, `makeApp()`, `memoryFavorites()`, fixtures `players`, `lastSession`.
+- Codec parity: `test/teamCode.test.ts`, `test/sessionLink.test.ts` port the mobile app's vectors (diacritics, spaces,
+  `:`, `&`, `+`, `"`, `'`, `(`, emoji).
+- Tests never touch `https://tftimer.win`; the API tests use a fake `fetch`.
+- E2E smoke against the mobile mock server (`scripts/e2e.mjs`, `test/e2e/mock.e2e.ts`) is Task 18, not yet written.
+
+## Commands
+
+```bash
+npm ci                 # devDependencies only
+npm run typecheck      # tsc --noEmit
+npm test               # all tests
+npm test -- qr         # one test file
+npm run build          # dist/tui.js, dist/action-open-ui.js
+npm run dev            # node dist/tui.js
+```
+
+Mock server for development: see `README.md` (Development section). Use `TFTIMER_SERVER=http://localhost:8787`.
+
+## Decisions
+
+- Stack: TypeScript/Node, hand-rolled ANSI TUI cloned from jiratui (no TUI framework, no runtime deps).
+- Shortcut suggested: `prefix+shift+t` → `community.tftimer.open-ui` (the user adds it to `~/.config/herdr/config.toml`).
+- Player selection follows the mobile app. Picker always needs 4 players. Teams: `⏎` is the Home-intent action (Start / Red QR / Session QR per entry).
+- Session QR only hands over players. The TUI does not own or follow a session started from a QR. No quit warning in Live.
+- No match edit or delete (same as mobile). "Wrong result? Fix it in the web app."
+- No camera, no QR scanning, no stats/admin/events, no `/teams/balance`.
+- QR: `qrcode-generator` 2.0.4 (devDependency, bundled), level M, UTF-8 bytes. PNG written by hand with `zlib`.
+- Copy follows the mobile app (`Team Red`, `Team Blue`, `Choose two players per team.`, `D = Defense · A = Attack`).
+- Colours: Red `#ff6474`, Blue `#62aaff`; 256-colour fallback `204` / `75` when `COLORTERM` lacks truecolor/24bit.
+- Favorites are local (`favorites.json`); `qr_dir` comes only from env/config (the UI never changes it).
+- The session start clears the draft's new players and refetches the roster.
+- Live shows only matches recorded in this TUI run.
+- Known minor gaps, deferred: Teams search-mode help and empty-list text are literals outside `S`; the win-chance value
+  can stay stale for a moment after swap/shuffle; a pane shorter than the path tail still cuts paths; `herdr` missing in
+  the action exits silently with status 0.
+
+## Changelog
+
+### 2026-12-16 v0.1.0
+
+- Initial version of the Herdr plugin `community.tftimer` (`herdr-plugin.toml`, action `open-ui`, pane `ui`, placement `tab`).
+- Picker (search, Recent/Favorites, 4 slots, last lineup, add new player), Teams (swap, shuffle, balance, win chance),
+  Team QR and Session QR (terminal half-block rendering, PNG + SVG saved to `qr_dir`), Live session (start, record results,
+  switch roles, swap sides, end session).
+- Config file + env overrides, favorites file, double-save guard, terminal restore on every exit path.
+- Docs: `README.md`, `config.example.yaml` (placeholder key only), `AGENTS.md`, `CONTEXT.md`.

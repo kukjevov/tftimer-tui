@@ -1,0 +1,34 @@
+id = "community.tftimer"
+name = "TFTimer TUI"
+version = "0.1.0"
+min_herdr_version = "0.7.0"
+description = "Pick 4 foosball players, show Team / Session QR codes for the TFTimer app, start a session and record results."
+platforms = ["linux", "macos"]
+
+# --- build: bundle the TypeScript sources to dist/ (no runtime deps) ---
+[[build]]
+command = ["npm", "ci"]
+
+[[build]]
+command = ["npm", "run", "build"]
+
+# --- interactive TUI pane ---
+[[panes]]
+id = "ui"
+title = "tftimer"
+placement = "tab"
+command = ["node", "dist/tui.js"]
+
+# --- actions ---
+[[actions]]
+id = "open-ui"
+title = "Open TFTimer"
+contexts = ["workspace"]
+command = ["node", "dist/action-open-ui.js"]
+
+# --- keybinding suggestion (users add to their own config) ---
+[[keys.command]]
+key = "prefix+shift+t"
+type = "plugin_action"
+command = "community.tftimer.open-ui"
+description = "open TFTimer"
