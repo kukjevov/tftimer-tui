@@ -90,10 +90,12 @@ export function keyDecoder(emit: (k: Key) => void): (str: string | undefined, ke
       pasting.push(str ?? key?.sequence ?? "");
       return;
     }
+    const name: string = key?.name ?? (str === " " ? "space" : str ?? "");
     emit({
-      name: key?.name ?? (str === " " ? "space" : str ?? ""),
+      name,
       ctrl: !!key?.ctrl,
-      meta: !!key?.meta,
+      // readline flags a lone ESC as meta (Alt); it is the plain esc key, and screens ignore meta keys.
+      meta: name === "escape" ? false : !!key?.meta,
       shift: !!key?.shift,
       seq: key?.sequence ?? str ?? "",
     });

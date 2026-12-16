@@ -212,6 +212,13 @@ None blocks use; pick them up when touching the area.
 
 ## Changelog
 
+### 2026-12-17 esc fix
+
+- `esc` did nothing in a real terminal (since v0.1.0): Node readline reports a lone ESC as `{name:"escape", meta:true}`
+  and the screens ignore meta keys. `keyDecoder` (`src/term.ts`) now clears `meta` for `escape` (Alt+letter keeps it).
+  Unit tests build keys with `K`/`key()` and bypass the decoder, so check real key paths with a pty run
+  (`script -q -c "node dist/tui.js" /dev/null` with piped input).
+
 ### 2026-12-17 home tabs
 
 - Tabbed home view (`HomeTabs`: New/Live session · Session QR · Team Red QR · Team Blue QR) replaces Home / Picker / Teams.

@@ -63,4 +63,13 @@ for (const [ev, code] of [["SIGTERM", 143], ["SIGHUP", 129], ["SIGINT", 130], ["
     assert.ok(proc.code !== undefined, ev);
   }
 }
+// Node readline reports a lone ESC as { name: "escape", meta: true }; screens drop meta keys, so the
+// decoder must hand esc on as a plain key. Alt+letter keeps meta.
+{
+  const keys: { name: string; meta: boolean }[] = [];
+  const h = keyDecoder((k) => keys.push(k));
+  h(undefined, { name: "escape", meta: true, ctrl: false, shift: false, sequence: "\x1b" });
+  h("a", { name: "a", meta: true, ctrl: false, shift: false, sequence: "\x1ba" });
+  assert.deepEqual(keys.map((k) => [k.name, k.meta]), [["escape", false], ["a", true]]);
+}
 console.log("term ok");
