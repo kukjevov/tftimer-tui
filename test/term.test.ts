@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { guardTerminal, pad, stripAnsi, styleHelp, truncate, visibleWidth } from "../src/term";
+import { teamBg, teamColor } from "../src/ui/theme";
+
+assert.equal(visibleWidth("▀▄█"), 3);
+assert.equal(visibleWidth("\x1b[31mab\x1b[0m"), 2);
+assert.equal(stripAnsi(truncate("abcdef", 4)), "abc…");
+assert.equal(visibleWidth(pad("ab", 5)), 5);
+assert.ok(stripAnsi(styleHelp("⏎ save · esc cancel")) === "⏎ save · esc cancel");
+assert.equal(teamColor("red", { COLORTERM: "truecolor" }), "\x1b[38;2;255;100;116m");
+assert.equal(teamColor("blue", { COLORTERM: "24bit" }), "\x1b[38;2;98;170;255m");
+assert.equal(teamColor("red", {}), "\x1b[38;5;204m");
+assert.equal(teamColor("blue", {}), "\x1b[38;5;75m");
+assert.equal(teamBg("red", { COLORTERM: "truecolor" }), "\x1b[48;2;255;100;116m");
+assert.equal(teamBg("blue", {}), "\x1b[48;5;75m");
+
+for (const [ev, code] of [["SIGTERM", 143], ["SIGINT", 130], ["uncaughtException", 1], ["unhandledRejection", 1]] as const) {
+  const proc = new EventEmitter() as EventEmitter & { exit: (c?: number) => void; code?: number };
+  proc.exit = (c) => {
+    proc.code = c;
+    proc.emit("exit");
+  };
+  let stops = 0;
+  const err: string[] = [];
+  guardTerminal(() => stops++, proc, (s) => err.push(s));
+  proc.emit(ev, new Error("boom"));
+  assert.equal(stops, 1, ev);
+  assert.equal(proc.code, code, ev);
+  if (code === 1) assert.ok(err.join("").includes("boom"));
+}
+{
+  // plain quit: exit event alone restores once
+  const proc = new EventEmitter() as EventEmitter & { exit: (c?: number) => void };
+  proc.exit = () => {};
+  let stops = 0;
+  guardTerminal(() => stops++, proc, () => {});
+  proc.emit("exit");
+  proc.emit("exit");
+  assert.equal(stops, 1);
+}
+console.log("term ok");
