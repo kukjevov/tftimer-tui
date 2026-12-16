@@ -85,7 +85,7 @@ The QR view asks you to enlarge the terminal if the code does not fit.
 **Layout:** tab bar `1 New session · 2 Session QR · 3 Team Red QR · 4 Team Blue QR` (tab 1 reads `Live session` while a session is live), then the player table or the tab content, and a footer with the selected players.
 
 **Global (not while searching)**
-- `1`-`4` choose a tab · `h`/`l` previous/next tab · `tab` next tab · `q` quit
+- `1`-`4` choose a tab · `h`/`l` previous/next tab · `tab` next tab (the footer help lists only `1-4`) · `q` quit
 
 **Player table** (tab 1 without a live session, and the QR tabs before a QR is shown)
 - `j`/`↓`, `k`/`↑` move · `a` Red Defense · `s` Red Attack · `d` Blue Attack · `f` Blue Defense (same slot again clears it)
@@ -93,7 +93,7 @@ The QR view asks you to enlarge the terminal if the code does not fit.
 - Tab 1 `⏎` starts a session and needs 4 players and an API key. Session QR needs 4 players. Team QR tabs need only their pair of players.
 
 **Search**
-- Type to filter (digits, `h`, `l`, `q`, `tab` go to the query, they never switch tabs or quit) · `⏎` done · `esc` clears
+- Type to filter (digits, `h`, `l`, `q` go to the query, they never switch tabs or quit; `tab` is ignored) · `⏎` done · `esc` clears
 
 **QR tab** (QR shown)
 - `esc` back to the table · `1`-`4` / `h`/`l` / `tab` switch tab · `q` quit. The files are written once per `⏎`.

@@ -7,7 +7,7 @@ import { elapsedMs, formatClock } from "../../domain/time";
 import type { Lineup, TeamPlayer } from "../../domain/types";
 import { roleOf } from "../../domain/types";
 import { S } from "../../strings";
-import { ansi, type Key } from "../../term";
+import { ansi, pad, truncate, visibleWidth, type Key } from "../../term";
 import type { App } from "../app";
 import { teamColor } from "../theme";
 
@@ -75,7 +75,9 @@ export class LivePanel {
       retryPending: keep,
     };
     if (!this.timer) {
-      this.timer = setInterval(() => app.requestRender(), 1000);
+      this.timer = setInterval(() => {
+        if (app.home.tab === 0) app.requestRender(); // the clock is only visible on tab 1
+      }, 1000);
       this.timer.unref();
     }
     if (lineup) this.chanceReady = app.refreshWinChance(lineup, id);
@@ -108,20 +110,23 @@ export class LivePanel {
     return "  " + color + f + ansi.reset;
   }
 
-  render(_w: number, h: number): string[] {
+  render(w: number, h: number): string[] {
     const st = this.state;
     if (!st) return [""];
     const { session, matches } = st.detail;
     const l = st.lineup;
+    const nameW = Math.max(
+      0,
+      ...(l ? l.map((p) => visibleWidth(p.name)) : [...session.lineup.team1, ...session.lineup.team2].map((p) => visibleWidth(p.name))),
+    );
     const player = (p: { id?: number; name: string }, role: string, side: "red" | "blue"): string =>
-      "    " + teamColor(side) + (role ? `${role} ` : "") + p.name + ansi.reset + this.delta(p.id);
+      "    " + teamColor(side) + (role ? `${role} ` : "") + pad(p.name, nameW) + ansi.reset + this.delta(p.id);
     const heading = (label: string, side: "red" | "blue"): string => "  " + teamColor(side) + ansi.bold + label + ansi.reset;
     const team = (side: "red" | "blue", slots: [0 | 1 | 2 | 3, 0 | 1 | 2 | 3], members: TeamPlayer[]): string[] =>
       l ? slots.map((s) => player(l[s], roleOf(s), side)) : members.map((p) => player(p, "", side));
     const c = this.app.winChance;
     const num = (n: number | undefined): string => (c && n !== undefined ? S.percent(n) : S.unknownValue);
     const out = [
-      "",
       "  " + ansi.bold + S.liveSession(session.id) + ansi.reset,
       "  " + `${S.sessionTime}: ${this.clock(session.startedAt)}`,
       "",
@@ -140,7 +145,6 @@ export class LivePanel {
         teamColor("blue") +
         S.teamBlue +
         ansi.reset,
-      "",
     ];
     const tail: string[] = [];
     if (this.mode === "score") {
@@ -150,28 +154,37 @@ export class LivePanel {
     } else if (this.mode === "confirmEnd") {
       tail.push("", "  " + ansi.bold + S.endSessionQ + ansi.reset);
     }
-    // the input / confirm block always stays visible; only the newest matches that fit are listed
-    const avail = Math.max(1, h - out.length - 2 - tail.length);
-    if (matches.length === 0) out.push("  " + ansi.gray + S.noMatchesYet + ansi.reset);
-    else {
-      const asc = [...matches].sort((a, b) => a.id - b.id);
-      const line = (m: MatchView): string => {
+    // the input / confirm block always stays visible; the matches and the web-app hint get what is left
+    const rest = h - out.length - tail.length;
+    const footer = rest >= 5 ? ["", "  " + ansi.gray + S.fixInWebApp + ansi.reset] : [];
+    const avail = rest - 1 - footer.length;
+    const list: string[] = [];
+    if (avail >= 1) {
+      list.push("");
+      if (matches.length === 0) list.push("  " + ansi.gray + S.noMatchesYet + ansi.reset);
+      else {
+        const asc = [...matches].sort((x, y) => x.id - y.id);
+        const numW = Math.max(...asc.map((_, i) => visibleWidth(S.match(i + 1))));
+        const t1W = Math.max(...asc.map((m) => visibleWidth(names(m.team1))));
         const sc = (n: number | null | undefined): string => (n === null || n === undefined ? S.unknownValue : String(n));
-        return (
-          `  ${S.match(asc.indexOf(m) + 1)}  ` +
-          teamColor("red") + names(m.team1) + ansi.reset +
-          `  ${sc(m.score?.team1)} : ${sc(m.score?.team2)}  ` +
-          teamColor("blue") + names(m.team2) + ansi.reset
-        );
-      };
-      const newest = [...asc].reverse();
-      const hidden = newest.length > avail ? newest.length - (avail - 1) : 0;
-      const shown = hidden ? newest.slice(0, avail - 1) : newest;
-      for (const m of shown) out.push(line(m));
-      if (hidden) out.push("  " + ansi.gray + S.earlier(hidden) + ansi.reset);
+        const s1W = Math.max(...asc.map((m) => visibleWidth(sc(m.score?.team1))));
+        const s2W = Math.max(...asc.map((m) => visibleWidth(sc(m.score?.team2))));
+        const line = (m: MatchView): string =>
+          "  " +
+          pad(S.match(asc.indexOf(m) + 1), numW) +
+          "  " +
+          teamColor("red") + pad(names(m.team1), t1W) + ansi.reset +
+          `  ${sc(m.score?.team1).padStart(s1W)} : ${pad(sc(m.score?.team2), s2W)}  ` +
+          teamColor("blue") + names(m.team2) + ansi.reset;
+        const newest = [...asc].reverse();
+        const room = avail; // the blank separator above the list is already counted
+        const hidden = newest.length > room ? newest.length - (room - 1) : 0;
+        const shown = hidden ? newest.slice(0, Math.max(0, room - 1)) : newest;
+        for (const m of shown) list.push(line(m));
+        if (hidden) list.push("  " + ansi.gray + S.earlier(hidden) + ansi.reset);
+      }
     }
-    out.push("", "  " + ansi.gray + S.fixInWebApp + ansi.reset, ...tail);
-    return out;
+    return [...out, ...list, ...footer, ...tail].map((ln) => truncate(ln, w));
   }
 
   help(): string {
@@ -190,6 +203,7 @@ export class LivePanel {
     const st = this.state!;
     switch (k.name) {
       case "r":
+        app.status = "";
         if (!app.deps.api.hasKey) app.status = S.keyNeeded;
         else if (!st.lineup) app.status = S.liveNeedsTwoPerTeam;
         else {
@@ -199,6 +213,7 @@ export class LivePanel {
         }
         break;
       case "e":
+        app.status = "";
         if (!app.deps.api.hasKey) app.status = S.keyNeeded;
         else this.mode = "confirmEnd";
         break;
@@ -254,7 +269,7 @@ export class LivePanel {
       return res;
     });
     if (!r) return; // withLoading already set the error status; keep fields
-    if (r.ok) app.status = S.matchSaved(n);
+    if (r.ok) app.status = this.state ? S.matchSaved(n) : `${S.matchSaved(n)} · ${S.liveEnded}`;
     else {
       app.status = r.message;
       st.retryPending = r.retryable;

@@ -13,6 +13,8 @@ const CELL = 4;
 export class PlayerTable {
   query = "";
   searching = false;
+  /** Set by the home view when the initial player load failed. */
+  playersFailed = false;
   cursor = 0;
   private offset = 0;
 
@@ -44,7 +46,7 @@ export class PlayerTable {
     const left = " ".repeat(Math.max(0, Math.floor((w - rowWidth) / 2)));
     const out: string[] = [];
     if (this.searching || this.query !== "")
-      out.push("  " + S.searchPlayers + ": " + this.query + (this.searching ? ansi.reverse + " " + ansi.reset : ""));
+      out.push(left + "  " + S.searchPlayers + ": " + this.query + (this.searching ? ansi.reverse + " " + ansi.reset : ""));
     const s = S.slotShort;
     out.push(
       left + "  " + ansi.bold + pad(s[0], CELL) + pad(s[1], CELL) + pad(S.player, nameW + 2) + pad(s[2], CELL) + pad(s[3], CELL) + ansi.reset,
@@ -59,7 +61,8 @@ export class PlayerTable {
         (isCur ? "▸ " : "  ") + this.mark(p, 0) + this.mark(p, 1) + pad(truncate(p.name, nameW), nameW + 2) + this.mark(p, 2) + this.mark(p, 3);
       out.push(left + (isCur ? ansi.reverse + row.split(ansi.reset).join(ansi.reset + ansi.reverse) + ansi.reset : row));
     });
-    if (this.app.draft.roster === null) out.push("  " + ansi.gray + S.loadingPlayers + ansi.reset);
+    if (this.app.draft.roster === null)
+      out.push("  " + ansi.gray + (this.playersFailed ? S.playersFailed : S.loadingPlayers) + ansi.reset);
     else if (rows.length === 0) out.push("  " + ansi.gray + S.noPlayers + ansi.reset);
     return out.slice(0, h);
   }

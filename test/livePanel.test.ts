@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ApiError } from "../src/api";
 import { S } from "../src/strings";
-import { stripAnsi } from "../src/term";
+import { stripAnsi, visibleWidth } from "../src/term";
 import { LivePanel } from "../src/ui/screens/livePanel";
 import { FakeApi } from "./support/fakeApi";
 import { ongoingSession, P } from "./support/fixtures";
@@ -88,4 +88,22 @@ const T2 = [{ name: "Laco", position: "attack" as const }, { name: "Peter", posi
 { const { p } = await setup({}, ongoingSession({ startedAt: "garbage" })); const t = txt(p).join("\n");
   assert.ok(!t.includes("NaN")); assert.ok(t.includes(`${S.sessionTime}: ${S.unknownValue}`)); }
 assert.equal(S.earlier(3), "… 3 earlier");
+// final-review fixes
+{ const { p } = await setup(); await p.onKey(key("r")); const t = p.render(60, 17).map(stripAnsi).join("\n"); // I3: dialog fits a short pane
+  assert.ok(t.includes("Team Red:") && t.includes("Team Blue:"), t); assert.equal(p.render(60, 17).length <= 17, true);
+  await p.onKey(K.esc); await p.onKey(key("e")); assert.ok(p.render(60, 15).map(stripAnsi).join("\n").includes(S.endSessionQ)); }
+{ const { p } = await setup(); for (const l of p.render(30, 37)) assert.ok(visibleWidth(l) <= 30, stripAnsi(l)); } // M5
+{ const { p, app } = await setup(); // M7: match lines are aligned columns
+  const T3 = [{ name: "Al", position: "defence" as const }, { name: "Bo", position: "attack" as const }];
+  for (let i = 0; i < 11; i++) await app.deps.api.createMatch(275, { team1: T1, team2: T2, score1: 10, score2: i, winner: 1 });
+  await app.deps.api.createMatch(275, { team1: T3, team2: T2, score1: 10, score2: 1, winner: 1 });
+  await p.onKey(key("u")); const ls = txt(p).filter((l) => l.includes("Match "));
+  assert.equal(ls.length, 12); assert.equal(new Set(ls.map((l) => l.indexOf(" Laco"))).size, 1, ls.join("\n"));
+  assert.equal(new Set(ls.map((l) => l.search(/Roman|Al \//))).size, 1, ls.join("\n")); }
+{ const { p, app, api } = await setup(); // M9: session ended elsewhere while the dialog was open
+  api.sessionsData[0] = ongoingSession({ duration: "5m00s", durationS: 300 });
+  await score(p, "10", "8"); assert.equal(p.active, false); assert.ok(app.status.startsWith(S.matchSaved(1)) && app.status.includes(S.liveEnded), app.status); }
+{ const { p, app } = await setup(); let n = 0; const orig = app.requestRender.bind(app); // M13: no re-render while another tab is visible
+  app.requestRender = () => { n++; orig(); }; app.home.tab = 2; await new Promise((r) => setTimeout(r, 1150)); assert.equal(n, 0);
+  app.home.tab = 0; await new Promise((r) => setTimeout(r, 1050)); assert.ok(n >= 1); p.clear(); }
 console.log("livePanel ok");

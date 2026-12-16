@@ -3,6 +3,8 @@ import { readdirSync } from "node:fs";
 import { ApiError } from "../src/api";
 import type { Slots } from "../src/domain/types";
 import { S } from "../src/strings";
+import { ansi, stripAnsi, visibleWidth } from "../src/term";
+import { teamColor } from "../src/ui/theme";
 import { FakeApi } from "./support/fakeApi";
 import { ongoingSession, P } from "./support/fixtures";
 import { K, key, makeApp, text, typeText } from "./support/term";
@@ -27,7 +29,7 @@ const open = async (api = new FakeApi()) => { const s = makeApp({ api }); await 
   assert.equal(app.home.table.query, "1h4q"); assert.equal(app.home.tab, 0); assert.deepEqual(exits, []);
   assert.ok(text(app).includes(S.helpTableSearch)); }
 { const api = new FakeApi(); api.hasKey = false; const { app } = await open(api);
-  assert.ok(text(app).includes(S.keyNeeded.slice(0, 30))); app.draft.slots = [...L] as Slots;
+  assert.ok(text(app).includes(S.readOnly)); app.draft.slots = [...L] as Slots;
   await app.onKey(K.enter); assert.equal(app.status, S.keyNeeded); assert.ok(!api.calls.some((c) => c.call === "POST /sessions")); }
 { const { app, api } = await open(); app.draft.slots = [P.roman, P.buko, P.laco, null];
   await app.onKey(K.enter); assert.equal(app.status, S.pickerPartial);
@@ -64,4 +66,22 @@ const open = async (api = new FakeApi()) => { const s = makeApp({ api }); await 
   await app.onKey(key("e")); await app.onKey(key("y"));
   assert.equal(app.home.live.active, false); assert.equal(app.status, S.sessionEnded("10m00s")); assert.ok(text(app).includes("1 New session")); }
 { const { app, exits, term } = await open(); await app.onKey(key("q")); assert.deepEqual(exits, [0]); assert.equal(term.stops, 1); }
+// final-review fixes
+{ const { app } = await open(); app.draft.slots = [P.roman, P.buko, P.laco, null]; await app.onKey(key("4")); // I1 stale status
+  await app.onKey(K.enter); assert.equal(app.status, S.pickerPartial);
+  app.draft.slots = [...L] as Slots; await app.onKey(K.enter); assert.equal(app.home.qr.blue.shown, true); assert.equal(app.status, "");
+  app.status = "stale"; await app.onKey(key("1")); assert.equal(app.status, ""); }
+{ const api = new FakeApi(); api.failWith = (c) => (c === "GET /players" ? new ApiError("network", "n") : null); // I2
+  const { app } = await open(api); assert.equal(app.status, S.noConnection); assert.equal(app.draft.roster, null);
+  assert.ok(text(app).includes(S.playersFailed)); assert.ok(!text(app).includes(S.loadingPlayers)); }
+{ const s = await open(); s.term.cols = 60; s.term.rows = 20; s.app.draft.slots = [...L] as Slots; await s.app.onKey(K.enter); // I3 + M1/M2
+  await s.app.onKey(key("r")); await typeText(s.app, "10"); const t = text(s.app);
+  assert.ok(t.includes("Team Blue:") && t.includes("Team Red:"), t);
+  await s.app.onKey(K.esc); await s.app.onKey(key("e")); assert.ok(text(s.app).includes(S.endSessionQ));
+  await s.app.onKey(key("n")); const tb = s.app.frame()[0]!; assert.ok(tb.includes("4 Blue QR"), tb); }
+{ const s = await open(); const lastLine = stripAnsi(s.app.frame().at(-1)!); // M1 help fits at 100 cols
+  assert.ok(lastLine.includes("q quit"), lastLine); }
+{ const api = new FakeApi(); api.hasKey = false; const s = await open(api); s.term.cols = 60; // M3
+  for (const l of s.app.frame()) assert.ok(visibleWidth(l) <= 60); assert.ok(text(s.app).includes(S.readOnly)); }
+{ const s = await open(); await s.app.onKey(key("3")); assert.ok(s.app.frame()[0]!.includes(teamColor("red") + ansi.reverse) || s.app.frame()[0]!.includes(ansi.reverse + ansi.bold + teamColor("red"))); } // M4
 console.log("homeTabs ok");

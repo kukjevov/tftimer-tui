@@ -31,7 +31,10 @@ export class HomeTabs implements Screen {
     const { app } = this;
     const r = await app.withLoading(S.loadingPlayers, () => app.deps.api.players());
     if (r) app.draft.roster = sortRecent(r);
+    this.table.playersFailed = !r;
+    const err = r ? "" : app.status;
     await app.withLoading(S.loadingSession, () => this.live.detect());
+    if (err && app.status === "") app.status = err; // keep the players error unless detection failed too
   }
 
   private get panel(): QrPanel | null {
@@ -43,15 +46,19 @@ export class HomeTabs implements Screen {
   }
 
   private tabBar(w: number): string {
-    const labels = [
-      ` 1 ${this.live.active ? S.tabLiveSession : S.newSession} `,
+    const build = (compact: boolean): string[] => [
+      ` 1 ${this.live.active ? (compact ? S.tabLiveShort : S.tabLiveSession) : compact ? S.tabNewShort : S.newSession} `,
       ` 2 ${S.sessionQr} `,
-      ` 3 ${S.tabRedQr} `,
-      ` 4 ${S.tabBlueQr} `,
+      ` 3 ${compact ? S.tabRedQrShort : S.tabRedQr} `,
+      ` 4 ${compact ? S.tabBlueQrShort : S.tabBlueQr} `,
     ];
+    const width = (ls: string[]): number => ls.reduce((n, l) => n + visibleWidth(l), 0) + 3;
+    let labels = build(false);
+    if (width(labels) > w) labels = build(true);
     const styled = labels.map((l, i) => {
-      if (i === this.tab) return ansi.reverse + ansi.bold + l + ansi.reset;
-      return i === 2 ? teamColor("red") + l + ansi.reset : i === 3 ? teamColor("blue") + l + ansi.reset : l;
+      const colour = i === 2 ? teamColor("red") : i === 3 ? teamColor("blue") : "";
+      if (i === this.tab) return colour + ansi.reverse + ansi.bold + l + ansi.reset;
+      return colour ? colour + l + ansi.reset : l;
     });
     let line = styled.join(" ");
     const used = labels.reduce((n, l) => n + visibleWidth(l), 0) + 3;
@@ -66,7 +73,7 @@ export class HomeTabs implements Screen {
       .map((i) => teamColor(sideOf(i)) + S.slotShort[i] + " " + (slots[i]?.name ?? S.unknownValue) + ansi.reset)
       .join("   ");
     const out = ["", "  " + summary, "  " + ansi.gray + S.pickerHint + ansi.reset];
-    if (this.tab === 0 && !this.app.deps.api.hasKey) out.push("  " + ansi.yellow + S.keyNeeded + ansi.reset);
+    if (this.tab === 0 && !this.app.deps.api.hasKey) out.push("  " + ansi.yellow + S.readOnly + ansi.reset);
     return out;
   }
 
@@ -76,7 +83,7 @@ export class HomeTabs implements Screen {
     if (this.tab === 0 && this.live.active) body = this.live.render(w, bodyH);
     else if (this.panel?.shown) body = this.panel.render(w, bodyH);
     else {
-      const footer = this.footer();
+      const footer = this.footer().map((l) => truncate(l, w));
       body = [...this.table.render(w, Math.max(1, bodyH - footer.length)), ...footer];
     }
     return [this.tabBar(w), "", ...body].slice(0, h);
@@ -91,7 +98,9 @@ export class HomeTabs implements Screen {
   }
 
   private select(t: number): void {
-    if (t >= 0 && t <= 3) this.tab = t as TabIndex;
+    if (t < 0 || t > 3) return;
+    this.tab = t as TabIndex;
+    this.app.status = "";
   }
 
   async onKey(k: Key): Promise<void> {
@@ -122,7 +131,10 @@ export class HomeTabs implements Screen {
     if (k.name === "u" && this.tab === 0) {
       await this.app.withLoading(S.refreshing, async () => {
         const { app } = this;
-        if (app.draft.roster === null) app.draft.roster = sortRecent(await app.deps.api.players());
+        if (app.draft.roster === null) {
+          app.draft.roster = sortRecent(await app.deps.api.players());
+          this.table.playersFailed = false;
+        }
         await this.live.detect();
       });
       return;
@@ -133,6 +145,7 @@ export class HomeTabs implements Screen {
   private async action(): Promise<void> {
     const { app } = this;
     const { slots } = app.draft;
+    app.status = "";
     if (this.tab === 0) {
       if (!app.deps.api.hasKey) {
         app.status = S.keyNeeded;

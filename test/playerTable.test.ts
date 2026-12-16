@@ -44,4 +44,9 @@ const type = (t: PlayerTable, s: string) => { for (const ch of s) assert.equal(t
   assert.ok(!ls.some((l) => l.includes("Player 00"))); }
 { const { app, t } = setup(); app.draft.roster = null; assert.ok(lines(t).some((l) => l.includes(S.loadingPlayers))); }
 { const { t } = setup(); t.onKey(key("/")); type(t, "zzzz"); assert.ok(lines(t).some((l) => l.includes(S.noPlayers))); }
+{ const { t } = setup(); t.onKey(key("/")); // M5: search line lines up with the table
+  const ls = lines(t); const s = ls.find((l) => l.includes(S.searchPlayers))!; const header = ls.find((l) => l.includes(S.player))!;
+  assert.equal(s.indexOf(S.searchPlayers), header.indexOf("RD")); }
+{ const { app, t } = setup(); app.draft.roster = null; t.playersFailed = true; // I2
+  const l = lines(t).join("\n"); assert.ok(l.includes(S.playersFailed) && !l.includes(S.loadingPlayers)); }
 console.log("playerTable ok");

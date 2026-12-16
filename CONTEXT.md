@@ -70,9 +70,9 @@ Slot order everywhere: `[0 Red Defense, 1 Red Attack, 2 Blue Attack, 3 Blue Defe
 
 Tabs: **1 New session** (reads **Live session** while a session is live) · **2 Session QR** · **3 Team Red QR** · **4 Team Blue QR**. All tabs share `app.draft` (selection and roster). On start-up `HomeTabs.enter` loads the roster, then detects the live session.
 
-- **Global (not while searching):** `ctrl+c` always quits (even while loading); `1`–`4` choose a tab; `h`/`l` previous/next; `tab` next; `q` quit. Errors show in the status bar.
+- **Global (not while searching):** `ctrl+c` always quits (even while loading); `1`–`4` choose a tab; `h`/`l` previous/next; `tab` next; `q` quit. Errors show in the status bar; the status is cleared when a tab is selected or an action starts.
 - **Player table:** `j`/`k` (and `↓`/`↑`) move; `a` `s` `d` `f` assign to RD / RA / BA / BD (same slot again clears it; swap rule as mobile `assign`); `/` search; `esc` clears a non-empty filter; `⏎` runs the tab action; tab 1 only: `u` refresh / re-detect.
-- **Search:** typing (including digits, `h`, `l`, `q`, `tab`) goes to the query, `⏎` done, `esc` clears; paste is appended.
+- **Search:** typing (including digits, `h`, `l`, `q`) goes to the query (`tab` is ignored), `⏎` done, `esc` clears; paste is appended.
 - **Tab 1 `⏎`:** without a key `S.keyNeeded`; without 4 players `S.pickerPartial`; otherwise `POST /sessions` and the Live view opens.
 - **QR tabs `⏎`:** builds the QR for the current selection and writes the files; `esc` returns to the table.
 - **Live:** `r` record result (score mode: `0-9`, `tab` next field, `⏎` save, `esc` cancel); `e` end session (asks `y`/`n`); `u` refresh. No match edit/delete; no quit warning. Tab switching works in Live except while the record dialog or end prompt is open.
@@ -187,15 +187,15 @@ Mock server for development: see `README.md` (Development section). Use `TFTIMER
 - `esc` outside search clears a non-empty filter.
 - `favorites.ts` is kept but unwired; the old Home / Picker / Teams / QR / Live screens were deleted. Removed with them: favorites, recent tab, last lineup, add new player, shuffle, balance, switch roles, swap sides.
 - `open-ui` always opens a new tab (jiratui style, no single-instance reuse) and renames pane and tab to `tftimer`.
-- - Design and plan (history): `docs/superpowers/specs/2026-12-16-tftimer-tui-design.md`,
+- Design and plan (history): `docs/superpowers/specs/2026-12-16-tftimer-tui-design.md`,
   `docs/superpowers/plans/2026-12-16-tftimer-tui.md`.
 
 ## Known gaps (deferred minors from the v0.1.0 reviews)
 
 None blocks use; pick them up when touching the area.
 
-- Layout: panes under ~20 rows clip the Live score block; a pane shorter than the QR path tail still cuts paths;
-  `qrTooSmall` height arithmetic is off by one; the SVG caption is not fitted to the image width.
+- Layout: a pane shorter than the QR path tail still cuts paths; the SVG caption is not fitted to the image width. The Live record dialog / end prompt always stay visible (matches and the web-app hint shrink first).
+- Dead domain code kept on purpose (owner decision, 2026-12-17): since the home tabs, the lineup helpers (`selectedCount`, `swapSlots`, `shuffleLineup`, `switchRoles`, `swapSides`), the roster helpers (`needsAddRow`, `newPlayerFromQuery`, `addNewPlayer`), the balance helpers (`winChanceOf`, `candidateSplits`, `seedRoles`, `balanceLineup`) and `SessionService.setLineup` are only used by their tests.
 - Copy outside `S`: API fallbacks `Invalid response from the server.` / `Request failed (HTTP n).`.
 - Robustness: `loadConfig` can throw if the config path is unreadable/a directory; a server response of the wrong JSON shape surfaces as `TypeError` (→ `S.loadFailed`) instead of
   `ApiError`; `encodeURIComponent` throws on a name with a lone UTF-16 surrogate (Dart writes U+FFFD); a QR payload over
@@ -216,7 +216,8 @@ None blocks use; pick them up when touching the area.
 
 - Tabbed home view (`HomeTabs`: New/Live session · Session QR · Team Red QR · Team Blue QR) replaces Home / Picker / Teams.
 - Shared five-column player table with search over one selection (`PlayerTable`).
-- Per-tab QR (`QrPanel`) with mobile-card captions (terminal and SVG); PNG stays QR-only.
+- Per-tab QR (`QrPanel`) with mobile-card captions (terminal and SVG): bold `TFTIMER TEAM` / `TFTIMER SESSION` title above the QR, name lines below, plus a gray scan hint in the terminal; PNG stays QR-only.
+- Final-review fixes: status cleared on tab select / action; failed player load shows `S.playersFailed` and keeps its error; Live dialog always visible in short panes; compact tab labels < 64 cols; shorter help and `S.readOnly` footer; active Red/Blue tab keeps its colour; aligned Live columns; `qrTooSmall` includes the 3 frame rows; `Match n saved · This session has ended.`; Live clock only re-renders on tab 1.
 - Live tab (`LivePanel`) detects any ongoing server session (newest, ≤ 6 h old), anonymous read, Elo change per player, server matches, `u` refresh; record and end need a key.
 - Removed the old screens (`home`, `picker`, `teams`, `qr`, `live`), their tests and keys (favorites, recent, last lineup, add new player, shuffle, balance, switch roles, swap sides); `favorites.ts` kept but unwired.
 - New API call `GET /sessions/{id}/ratings`; `domain/liveSession.ts`, `ui/qrContent.ts`.
