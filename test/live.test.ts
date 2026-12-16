@@ -67,4 +67,12 @@ const score = async (app: App, a: string, b: string) => {
 { // quit clears the timer and shows no warning
   const { app, exits } = await live(); await app.onKey(key("q"));
   assert.deepEqual(exits, [0]); assert.equal((app.screens.live as LiveScreen).timer, null); }
+{ // small pane (24 rows): score fields and End confirm stay visible with many matches
+  const { app, term } = await live(); term.rows = 24;
+  for (let i = 0; i < 12; i++) app.live!.matches.push({ number: i + 1, score1: 10, score2: i, winner: 1 });
+  await app.onKey(key("m")); let t = text(app);
+  assert.ok(t.includes(`${S.teamRed}: `) && t.includes(`${S.teamBlue}: `)); assert.ok(t.includes(S.match(12)) && t.includes("earlier"));
+  assert.ok(!t.includes(S.match(1) + " "));
+  await app.onKey(K.esc); await app.onKey(key("e")); t = text(app);
+  assert.ok(t.includes(S.endSessionQ)); }
 console.log("live ok");

@@ -51,7 +51,7 @@ export class LiveScreen implements Screen {
     return Number.isFinite(ms) ? formatClock(ms) : S.unknownValue;
   }
 
-  render(_w: number, _h: number): string[] {
+  render(_w: number, h: number): string[] {
     const live = this.app.live;
     if (!live) return [""];
     const l = live.lineup;
@@ -73,21 +73,27 @@ export class LiveScreen implements Screen {
       "  " + S.winChance + ": " + (c ? `${S.percent(c.red)} · ${S.percent(c.blue)}` : S.unknownValue),
       "",
     ];
-    if (live.matches.length === 0) out.push("  " + ansi.gray + S.noMatchesYet + ansi.reset);
-    else {
-      for (const m of [...live.matches].reverse()) {
-        const w = m.winner === 1 ? S.redWins : m.winner === 2 ? S.blueWins : S.draw;
-        out.push(`  ${S.match(m.number)}  ${m.score1} : ${m.score2}  ${w}`);
-      }
-    }
-    out.push("", "  " + ansi.gray + S.fixInWebApp + ansi.reset);
+    const tail: string[] = [];
     if (this.mode === "score") {
       const fld = (i: 0 | 1, label: string, side: "red" | "blue"): string =>
         "  " + (this.field === i ? "▸ " : "  ") + teamColor(side) + label + ansi.reset + ": " + this.fields[i] + (this.field === i ? "▏" : "");
-      out.push("", fld(0, S.teamRed, "red"), fld(1, S.teamBlue, "blue"));
+      tail.push("", fld(0, S.teamRed, "red"), fld(1, S.teamBlue, "blue"));
     } else if (this.mode === "confirmEnd") {
-      out.push("", "  " + ansi.bold + S.endSessionQ + ansi.reset);
+      tail.push("", "  " + ansi.bold + S.endSessionQ + ansi.reset);
     }
+    // the input / confirm block always stays visible; only the newest matches that fit are listed
+    const avail = Math.max(1, h - out.length - 2 - tail.length);
+    if (live.matches.length === 0) out.push("  " + ansi.gray + S.noMatchesYet + ansi.reset);
+    else {
+      const newest = [...live.matches].reverse();
+      const hidden = newest.length > avail ? newest.length - (avail - 1) : 0;
+      for (const m of hidden ? newest.slice(0, avail - 1) : newest) {
+        const w = m.winner === 1 ? S.redWins : m.winner === 2 ? S.blueWins : S.draw;
+        out.push(`  ${S.match(m.number)}  ${m.score1} : ${m.score2}  ${w}`);
+      }
+      if (hidden) out.push("  " + ansi.gray + `… ${hidden} earlier` + ansi.reset);
+    }
+    out.push("", "  " + ansi.gray + S.fixInWebApp + ansi.reset, ...tail);
     return out;
   }
 
