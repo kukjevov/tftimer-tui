@@ -103,6 +103,19 @@ The UI shows the file path.
 - A session QR only hands over players. There is no session ownership or sync.
 - QR is rendered in the terminal **and** saved to a file whose path is shown (for download/print).
 
+## Picker keys and slot logic (owner)
+
+- `j` / `↓` move down and `k` / `↑` move up in the player list.
+- Assign the highlighted player: `a` Red Defense, `s` Red Attack, `d` Blue Attack, `f` Blue Defense.
+- Swap rule, the same as mobile `LineupDraftController.assign(p, slot)` (`tftimer-mobile/lib/features/lineup/lineup_draft.dart`):
+  - If `p` is already in slot `prev` ≠ `slot`, the current occupant of `slot` moves to `prev` (swap; `prev` becomes empty if `slot` was empty).
+  - If `prev == slot`, the slot is cleared (toggle off).
+  - If `p` is not placed yet, `p` replaces whoever is in `slot`.
+  - Port the mobile unit tests for `assign`.
+- Search mode: `/` focuses the search field. Typed letters go to the query (so a/s/d/f/j/k are not commands while typing). `⏎` or `esc` leaves search mode and keeps the filter. `esc` with an empty query in normal mode goes back.
+- Other picker keys (builder's call): `tab` toggles Recent/Favorites, `*` toggles favourite, `l` loads the last lineup, `n` adds the search text as a new player, `⏎` continues (only with 4 players), `esc` goes back, `q` quits.
+- Teams screen (builder's call): `a/s/d/f` select a slot, and selecting a second slot swaps the two (like tapping two jerseys on mobile). `x` shuffles, `b` balances, then action keys: `⏎` start session, `r` Red QR, `u` Blue QR, `o` Session QR, `c` change players.
+
 ## Builder's calls (marked as mine, owner may override)
 
 - Stack (approach 1). Shortcut `prefix+shift+t`. Plugin id `community.tftimer`.
@@ -111,8 +124,6 @@ The UI shows the file path.
 - Screens: **Home** (Start session · Team QR · Session QR · quit) → **Picker** → **Teams** (swap/shuffle/balance,
   win chance; actions: Start session / Red QR / Blue QR / Session QR) → **QR view** or **Live**.
   Home's three entries all go to Picker and only change the default action offered on Teams.
-- Keys (vim + arrows): `/` search, `tab` Recent/Favorites, `1-4` assign the highlighted player to a slot
-  (1 Red D, 2 Red A, 3 Blue A, 4 Blue D), `f` favorite, `l` last lineup, `⏎` continue, `esc` back, `q` quit.
 - Favorites are stored in `~/.config/tftimer-tui/favorites.json`. `qr_dir` comes only from env/config (the UI never changes it).
 - Copy follows the mobile app's wording where it exists (Team Red / Team Blue, "Choose two players per team.",
   "D = Defense · A = Attack").
