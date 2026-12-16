@@ -70,6 +70,36 @@ export interface TermLike {
   render(lines: string[]): void;
 }
 
+/**
+ * Turn readline keypress events into `Key`s. Bracketed paste (`paste-start` … `paste-end`)
+ * is collected into ONE key `{name:"paste", seq:<text>}` so pasted text never runs as commands.
+ */
+export function keyDecoder(emit: (k: Key) => void): (str: string | undefined, key: any) => void {
+  let pasting: string[] | null = null;
+  return (str, key) => {
+    if (key?.name === "paste-start") {
+      pasting = [];
+      return;
+    }
+    if (key?.name === "paste-end") {
+      if (pasting !== null) emit({ name: "paste", ctrl: false, meta: false, shift: false, seq: pasting.join("") });
+      pasting = null;
+      return;
+    }
+    if (pasting !== null) {
+      pasting.push(str ?? key?.sequence ?? "");
+      return;
+    }
+    emit({
+      name: key?.name ?? (str === " " ? "space" : str ?? ""),
+      ctrl: !!key?.ctrl,
+      meta: !!key?.meta,
+      shift: !!key?.shift,
+      seq: key?.sequence ?? str ?? "",
+    });
+  };
+}
+
 /** Raw-mode fullscreen terminal with keypress events and a render buffer. */
 export class Terminal implements TermLike {
   private stopped = true;
@@ -120,16 +150,7 @@ export class Terminal implements TermLike {
     this.resizeHandler = fn;
   }
 
-  private handleKeypress = (str: string | undefined, key: any) => {
-    const k: Key = {
-      name: key?.name ?? (str === " " ? "space" : str ?? ""),
-      ctrl: !!key?.ctrl,
-      meta: !!key?.meta,
-      shift: !!key?.shift,
-      seq: key?.sequence ?? str ?? "",
-    };
-    this.keyHandler?.(k);
-  };
+  private handleKeypress = keyDecoder((k) => this.keyHandler?.(k));
 
   /** Previously rendered frame, for row-diff rendering. */
   private prev: string[] = [];
@@ -226,19 +247,24 @@ export function guardTerminal(
     done = true;
     stop();
   };
+  const exitWith = (code: number) => () => {
+    try {
+      once();
+    } finally {
+      proc.exit(code);
+    }
+  };
   proc.on("exit", once);
-  proc.on("SIGINT", () => {
-    once();
-    proc.exit(130);
-  });
-  proc.on("SIGTERM", () => {
-    once();
-    proc.exit(143);
-  });
+  proc.on("SIGINT", exitWith(130));
+  proc.on("SIGTERM", exitWith(143));
+  proc.on("SIGHUP", exitWith(129));
   const crash = (err: any) => {
-    once();
-    writeErr(String(err?.stack ?? err) + "\n");
-    proc.exit(1);
+    try {
+      once();
+      writeErr(String(err?.stack ?? err) + "\n");
+    } finally {
+      proc.exit(1);
+    }
   };
   proc.on("uncaughtException", crash);
   proc.on("unhandledRejection", crash);

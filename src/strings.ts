@@ -60,6 +60,7 @@ export const S = {
   recordResult: "Record result",
   enterScores: "Enter both scores from 0 to 99.",
   saving: "Saving…",
+  endingSession: "Ending session…",
   redWins: "Team Red wins",
   blueWins: "Team Blue wins",
   draw: "Draw",

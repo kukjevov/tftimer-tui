@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { guardTerminal, pad, stripAnsi, styleHelp, truncate, visibleWidth } from "../src/term";
+import { guardTerminal, keyDecoder, pad, stripAnsi, styleHelp, truncate, visibleWidth } from "../src/term";
 import { teamBg, teamColor } from "../src/ui/theme";
 
 assert.equal(visibleWidth("▀▄█"), 3);
@@ -15,7 +15,7 @@ assert.equal(teamColor("blue", {}), "\x1b[38;5;75m");
 assert.equal(teamBg("red", { COLORTERM: "truecolor" }), "\x1b[48;2;255;100;116m");
 assert.equal(teamBg("blue", {}), "\x1b[48;5;75m");
 
-for (const [ev, code] of [["SIGTERM", 143], ["SIGINT", 130], ["uncaughtException", 1], ["unhandledRejection", 1]] as const) {
+for (const [ev, code] of [["SIGTERM", 143], ["SIGHUP", 129], ["SIGINT", 130], ["uncaughtException", 1], ["unhandledRejection", 1]] as const) {
   const proc = new EventEmitter() as EventEmitter & { exit: (c?: number) => void; code?: number };
   proc.exit = (c) => {
     proc.code = c;
@@ -38,5 +38,29 @@ for (const [ev, code] of [["SIGTERM", 143], ["SIGINT", 130], ["uncaughtException
   proc.emit("exit");
   proc.emit("exit");
   assert.equal(stops, 1);
+}
+
+{
+  // bracketed paste -> one paste key
+  const keys: any[] = [];
+  const h = keyDecoder((k) => keys.push(k));
+  h(undefined, { name: "paste-start", sequence: "\x1b[200~" });
+  for (const c of "Joey") h(c, { name: c, sequence: c });
+  h("\r", { name: "return", sequence: "\r" });
+  h(undefined, { name: "paste-end", sequence: "\x1b[201~" });
+  h("q", { name: "q", sequence: "q" });
+  assert.equal(keys.length, 2);
+  assert.deepEqual([keys[0].name, keys[0].seq], ["paste", "Joey\r"]);
+  assert.equal(keys[1].name, "q");
+}
+{
+  // stop() throwing must not prevent exit
+  for (const ev of ["SIGTERM", "uncaughtException"]) {
+    const proc = new EventEmitter() as EventEmitter & { exit: (c?: number) => void; code?: number };
+    proc.exit = (c) => { proc.code = c; };
+    guardTerminal(() => { throw new Error("stop failed"); }, proc, () => {});
+    try { proc.emit(ev, new Error("x")); } catch { /* the stop error propagates */ }
+    assert.ok(proc.code !== undefined, ev);
+  }
 }
 console.log("term ok");

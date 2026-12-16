@@ -47,4 +47,11 @@ const open = async () => { const s = makeApp(); await s.app.navigate("picker"); 
   const api = new FakeApi(); api.failWith = (c) => (c.startsWith("GET /sessions") ? new ApiError("network", "x") : null);
   const { app } = makeApp({ api }); await app.navigate("picker");
   assert.equal(app.draft.lastSession, null); assert.equal(app.draft.roster?.length, 8); }
+{ // paste: ignored in normal mode, appended (control chars stripped) in search mode
+  const { app } = await open(); const p = app.screens.picker as PickerScreen;
+  await app.onKey(key("paste", { seq: "qaaa" })); assert.equal(app.view, "picker"); assert.deepEqual(app.draft.slots, [null, null, null, null]);
+  await app.onKey(key("/")); await app.onKey(key("paste", { seq: "Ro\r\nm" })); assert.equal(p.query, "Rom"); assert.equal(p.searching, true);
+  await app.onKey(key("paste", { seq: "an" })); assert.equal(p.query, "Roman"); }
+{ const { app } = await open(); await app.onKey(key("/")); await typeText(app, "zzzz");
+  assert.ok(text(app).includes(S.noPlayers)); assert.ok(text(app).includes(S.helpSearch)); }
 console.log("picker ok");

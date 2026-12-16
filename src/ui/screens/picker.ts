@@ -89,14 +89,14 @@ export class PickerScreen implements Screen {
       const row = `${i === this.cursor ? "▸" : " "} ${badge} ${star} ${truncate(p.name, Math.max(1, w - 16))}${tag}`;
       lines.push(i === this.cursor ? ansi.reverse + row + ansi.reset : " " + row);
     });
-    if (rows.length === 0) lines.push("  " + ansi.gray + "–" + ansi.reset);
+    if (rows.length === 0) lines.push("  " + ansi.gray + S.noPlayers + ansi.reset);
     if (showAdd) lines.push("  " + ansi.yellow + truncate(S.addAsNew(this.query.trim()), Math.max(1, w - 4)) + ansi.reset);
     lines.push("", ...slotPanel, "  " + ansi.gray + S.pickerHint + ansi.reset);
     return lines;
   }
 
   help(): string {
-    return this.searching ? "type to search · ⏎/esc done · ⌫ delete" : S.helpPicker;
+    return this.searching ? S.helpSearch : S.helpPicker;
   }
 
   async onKey(k: Key): Promise<void> {
@@ -161,7 +161,10 @@ export class PickerScreen implements Screen {
   }
 
   private onSearchKey(k: Key): void {
-    if (k.name === "return" || k.name === "escape") {
+    if (k.name === "paste") {
+      const t = k.seq.replace(/[\x00-\x1f\x7f]/g, "");
+      if (t !== "") this.setQuery(this.query + t);
+    } else if (k.name === "return" || k.name === "escape") {
       this.searching = false;
     } else if (k.name === "backspace") {
       if (this.query !== "") this.setQuery(Array.from(this.query).slice(0, -1).join(""));

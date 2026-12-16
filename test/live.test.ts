@@ -75,4 +75,16 @@ const score = async (app: App, a: string, b: string) => {
   assert.ok(!t.includes(S.match(1) + " "));
   await app.onKey(K.esc); await app.onKey(key("e")); t = text(app);
   assert.ok(t.includes(S.endSessionQ)); }
+{ // pasted text never runs as commands
+  const { app, api } = await live();
+  await app.onKey(key("paste", { seq: "Joey" })); assert.equal(app.view, "live");
+  assert.ok(!api.calls.some((c) => c.call === "PATCH /sessions/300"));
+  await app.onKey(key("e")); await app.onKey(key("paste", { seq: "y" }));
+  assert.ok(!api.calls.some((c) => c.call === "PATCH /sessions/300")); assert.equal((app.screens.live as LiveScreen).mode, "view"); }
+{ // ending shows "Ending session…", not "Saving…"
+  const { app, api } = await live(); let seen = "";
+  const orig = api.endSession.bind(api);
+  api.endSession = async (id: number) => { seen = app.status; return orig(id); };
+  await app.onKey(key("e")); await app.onKey(key("y"));
+  assert.equal(seen, S.endingSession); }
 console.log("live ok");

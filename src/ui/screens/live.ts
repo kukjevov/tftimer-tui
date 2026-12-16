@@ -190,7 +190,7 @@ export class LiveScreen implements Screen {
       this.mode = "view";
       return;
     }
-    const ended = await app.withLoading(S.saving, () => app.deps.session.end(live.sessionId));
+    const ended = await app.withLoading(S.endingSession, () => app.deps.session.end(live.sessionId));
     if (!ended) {
       this.mode = "view";
       return;
