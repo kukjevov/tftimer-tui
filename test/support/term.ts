@@ -1,7 +1,6 @@
 import { App, type AppDeps } from "../../src/ui/app";
 import { SessionService } from "../../src/session";
 import { stripAnsi, type Key, type TermLike } from "../../src/term";
-import type { FavoritesStore } from "../../src/favorites";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,14 +44,6 @@ export function text(app: { frame(): string[] }): string {
   return stripAnsi(app.frame().join("\n"));
 }
 
-export function memoryFavorites(): FavoritesStore {
-  const set = new Set<number>();
-  return {
-    ids: () => new Set(set),
-    toggle: (id) => (set.delete(id) ? false : (set.add(id), true)),
-  };
-}
-
 export function makeApp(over: Partial<AppDeps> & { api?: FakeApi } = {}): {
   app: App;
   api: FakeApi;
@@ -66,10 +57,8 @@ export function makeApp(over: Partial<AppDeps> & { api?: FakeApi } = {}): {
     config: { server: "http://mock", qrDir: mkdtempSync(join(tmpdir(), "tftimer-tui-")), configPath: "" },
     api,
     session: new SessionService(api, api.now),
-    favorites: memoryFavorites(),
     term,
     now: () => new Date(2026, 11, 16, 9, 0, 0),
-    rng: () => 0.9999,
     exit: (c) => void exits.push(c),
     ...over,
   });

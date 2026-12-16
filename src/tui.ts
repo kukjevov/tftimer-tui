@@ -1,6 +1,5 @@
 import { TftimerApi } from "./api";
 import { loadConfig } from "./config";
-import { fileFavorites } from "./favorites";
 import { SessionService } from "./session";
 import { Terminal, guardTerminal } from "./term";
 import { App } from "./ui/app";
@@ -11,7 +10,7 @@ async function main(): Promise<void> {
   const term = new Terminal();
   guardTerminal(() => term.stop());
   const session = new SessionService(api);
-  await new App({ config, api, session, favorites: fileFavorites(), term }).run();
+  await new App({ config, api, session, term }).run();
 }
 
 main().catch((e) => {

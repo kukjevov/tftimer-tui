@@ -1,48 +1,15 @@
-import { userMessage, type ApiClient, type SessionView } from "../api";
+import { userMessage, type ApiClient } from "../api";
 import type { Config } from "../config";
-import { missingIds } from "../domain/lineup";
 import { predictLineup, type WinChance } from "../domain/balance";
-import { emptySlots, type Lineup, type PlayerListItem, type PlayerRef, type Slots } from "../domain/types";
-import type { FavoritesStore } from "../favorites";
+import { emptySlots, type Lineup, type PlayerListItem, type Slots } from "../domain/types";
 import type { SessionService } from "../session";
-import { S } from "../strings";
 import { ansi, styleHelp, truncate, visibleWidth, type Key, type TermLike } from "../term";
 import { HomeTabs } from "./screens/homeTabs";
-import { HomeScreen } from "./screens/home";
-import { LiveScreen } from "./screens/live";
-import { PickerScreen } from "./screens/picker";
-import { QrScreen } from "./screens/qr";
-import { TeamsScreen } from "./screens/teams";
-
-export type View = "tabs" | "home" | "picker" | "teams" | "qr" | "live";
-export type Intent = "start" | "team-qr" | "session-qr";
-import type { QrKind } from "./qrContent";
-export type { QrKind };
 
 export interface Draft {
-  intent: Intent;
   slots: Slots;
-  newPlayers: PlayerRef[];
-  /** null = not loaded yet (Picker loads it). */
+  /** null = not loaded yet (HomeTabs loads it). */
   roster: PlayerListItem[] | null;
-  /** Newest session, for "Use last lineup" and as predict session_id. */
-  lastSession: SessionView | null;
-}
-
-export interface LiveMatch {
-  number: number;
-  score1: number;
-  score2: number;
-  winner: 1 | 2 | null;
-}
-
-export interface LiveState {
-  sessionId: number;
-  startedAt: string;
-  lineup: Lineup;
-  matches: LiveMatch[];
-  knownMatchIds: Set<number>;
-  retryPending: boolean;
 }
 
 export interface Screen {
@@ -57,10 +24,8 @@ export interface AppDeps {
   config: Config;
   api: ApiClient;
   session: SessionService;
-  favorites: FavoritesStore;
   term: TermLike;
   now?: () => Date;
-  rng?: () => number;
   exit?: (code: number) => void;
 }
 
@@ -68,15 +33,12 @@ const STATUS_BG = 236;
 
 export class App {
   readonly deps: Required<AppDeps>;
-  view: View = "tabs";
   status = "";
   loading = false;
-  draft: Draft = { intent: "start", slots: emptySlots(), newPlayers: [], roster: null, lastSession: null };
-  qrKind: QrKind = "session";
-  live: LiveState | null = null;
+  draft: Draft = { slots: emptySlots(), roster: null };
   /** Win chance of the current lineup; null = unknown (shown as "–"). Set by `refreshWinChance`. */
   winChance: WinChance | null = null;
-  readonly screens: Record<View, Screen>;
+  readonly home: HomeTabs;
 
   private renderQueued = false;
   private winChanceSeq = 0;
@@ -84,22 +46,10 @@ export class App {
   constructor(deps: AppDeps) {
     this.deps = {
       now: () => new Date(),
-      rng: Math.random,
       exit: (c) => process.exit(c),
       ...deps,
     };
-    this.screens = {
-      tabs: new HomeTabs(this),
-      home: new HomeScreen(this),
-      picker: new PickerScreen(this),
-      teams: new TeamsScreen(this),
-      qr: new QrScreen(this),
-      live: new LiveScreen(this),
-    };
-  }
-
-  get home(): HomeTabs {
-    return this.screens.tabs as HomeTabs;
+    this.home = new HomeTabs(this);
   }
 
   async run(): Promise<void> {
@@ -107,20 +57,24 @@ export class App {
     term.start();
     term.onKey((k) => void this.onKey(k));
     term.onResized(() => this.render());
-    await this.navigate("tabs");
+    try {
+      await this.home.enter();
+    } catch (e) {
+      this.setError(e);
+    }
     this.render();
   }
 
   frame(): string[] {
     const { rows, cols } = this.deps.term;
-    const body = this.screens[this.view].render(cols, Math.max(0, rows - 1)).slice(0, Math.max(0, rows - 1));
+    const body = this.home.render(cols, Math.max(0, rows - 1)).slice(0, Math.max(0, rows - 1));
     while (body.length < rows - 1) body.push("");
     return [...body, this.statusBar(cols)];
   }
 
   private statusBar(cols: number): string {
     const status = this.loading ? `⏳ ${this.status}` : this.status;
-    const helpRaw = this.screens[this.view].help();
+    const helpRaw = this.home.help();
     // status has priority; help keeps a small minimum (or its full width if shorter) and is truncated
     const minHelp = Math.min(visibleWidth(helpRaw), 12);
     const statusW = Math.max(0, Math.min(visibleWidth(status), cols - minHelp - 3));
@@ -144,23 +98,11 @@ export class App {
     });
   }
 
-  async navigate(view: View): Promise<void> {
-    this.screens[this.view].leave?.();
-    this.view = view;
-    this.status = "";
-    try {
-      await this.screens[view].enter?.();
-    } catch (e) {
-      this.setError(e);
-    }
-    this.requestRender();
-  }
-
   async onKey(k: Key): Promise<void> {
     if (k.ctrl && k.name === "c") return this.quit(); // F6: always, even while loading
     if (this.loading) return;
     try {
-      await this.screens[this.view].onKey(k);
+      await this.home.onKey(k);
     } catch (e) {
       this.setError(e);
     }
@@ -195,50 +137,19 @@ export class App {
   }
 
   /**
-   * Shared QR entry point (Teams, QR view, Live use it instead of their own checks).
-   * Team QRs (`red` = slots 0–1, `blue` = slots 2–3) need both slots filled; every
-   * filled slot needed by the QR must have a server id. When ids are missing it stays
-   * on the current view and sets the `S.qrNeedsIds` status listing the names; otherwise
-   * it sets `qrKind` and navigates to the QR view.
-   */
-  openQr(kind: QrKind): void {
-    const { slots } = this.draft;
-    const needed = kind === "red" ? [slots[0], slots[1]] : kind === "blue" ? [slots[2], slots[3]] : slots;
-    if (kind !== "session" && needed.some((p) => p === null)) {
-      this.status = S.pickerPartial;
-      this.requestRender();
-      return;
-    }
-    const missing = missingIds(needed);
-    if (missing.length) {
-      this.status = S.qrNeedsIds(missing);
-      this.requestRender();
-      return;
-    }
-    this.qrKind = kind;
-    void this.navigate("qr");
-  }
-
-  /**
-   * Shared win-chance refresh: predicts `lineup` via the balance module (optional
-   * `sessionId`, default = `draft.lastSession?.id`) and stores the result in
+   * Shared win-chance refresh: predicts `lineup` via the balance module for
+   * `sessionId` and stores the result in
    * `winChance`; stores null (rendered "–") when an id is missing or the call fails.
    * Never throws; stale responses are dropped; re-renders when done.
    */
-  async refreshWinChance(lineup: Lineup, sessionId?: number): Promise<void> {
+  async refreshWinChance(lineup: Lineup, sessionId: number): Promise<void> {
     const seq = ++this.winChanceSeq;
     this.winChance = null;
     this.requestRender();
-    const sid = sessionId ?? this.draft.lastSession?.id;
-    const chance = await predictLineup(lineup, (t1, t2) => this.deps.api.predict(t1, t2, sid));
+    const chance = await predictLineup(lineup, (t1, t2) => this.deps.api.predict(t1, t2, sessionId));
     if (seq !== this.winChanceSeq) return;
     this.winChance = chance;
     this.requestRender();
   }
 
-  /** F8: call after a session was started: new players now exist on the server, so refetch the roster. */
-  sessionStarted(): void {
-    this.draft.newPlayers = [];
-    this.draft.roster = null;
-  }
 }
