@@ -37,7 +37,6 @@ const { app } = makeApp({
   api: api as unknown as FakeApi,
   term,
   session: new SessionService(api, () => new Date()),
-  rng: Math.random,
   now: () => new Date(),
 });
 
@@ -51,57 +50,77 @@ const settle = async () => {
   }
   throw new Error("settle timeout");
 };
+const home = () => app.home;
+const press = async (...names: string[]) => {
+  for (const n of names) await app.onKey(n === "\r" ? K.enter : n === "\x1b" ? K.esc : n === "\t" ? K.tab : key(n));
+};
+const typeStr = async (s: string) => {
+  for (const ch of s) await app.onKey(key(ch.toLowerCase(), { seq: ch }));
+};
 const score = async (a: string, b: string) => {
-  await app.onKey(key("m"));
-  for (const ch of a) await app.onKey(key(ch));
-  await app.onKey(K.tab);
-  for (const ch of b) await app.onKey(key(ch));
-  await app.onKey(K.enter);
+  await press("r");
+  await typeStr(a);
+  await press("\t");
+  await typeStr(b);
+  await press("\r");
+};
+const pick = async (name: string, slotKey: string) => {
+  await press("/");
+  await typeStr(name);
+  await press("\r");
+  const idx = home().table.rows().findIndex((p) => p.name === name);
+  assert.ok(idx >= 0, `${name} not in table`);
+  for (let i = 0; i < idx; i++) await press("j");
+  await press(slotKey, "\x1b");
 };
 
-// Home → Start session → Picker
-await app.navigate("home");
-await app.onKey(K.enter);
+// 1. Tabbed home, no ongoing session in the fixtures
+await app.home.enter();
 await settle();
-assert.equal(app.view, "picker");
+assert.equal(home().tab, 0);
+assert.equal(home().live.active, false);
+assert.ok(text(app).includes("1 New session"));
 assert.ok(text(app).includes("Buko"));
-await app.onKey(key("l"));
+
+// 2. Shared selection
+await pick("Roman", "a");
+await pick("Buko", "s");
+await pick("Laco", "d");
+await pick("Peter", "f");
 assert.deepEqual(
   app.draft.slots.map((p) => p?.id),
   [2, 5, 8, 7],
-); // fixture session 274: Roman,Buko vs Peter,Laco
-await app.onKey(K.enter);
-await settle();
-await (app.screens.teams as unknown as { chanceReady: Promise<void> }).chanceReady;
-assert.ok(/\d+ %/.test(text(app))); // live predict from the mock
+);
 
-// Session QR
-await app.onKey(key("o"));
-const qr = app.screens.qr as unknown as { payload: string; files: { png: string; svg: string } };
-assert.equal(qr.payload, "tftimer://app/new-session?v=1&rd=2:Roman&ra=5:Buko&ba=8:Laco&bd=7:Peter");
-assert.ok(existsSync(qr.files.png));
-assert.ok(existsSync(qr.files.svg));
-await app.onKey(K.esc);
+// 3. QR tabs
+await press("2", "\r");
+assert.equal(home().qr.session.payload, "tftimer://app/new-session?v=1&rd=2:Roman&ra=5:Buko&ba=8:Laco&bd=7:Peter");
+assert.ok(existsSync(home().qr.session.files!.png));
+assert.ok(existsSync(home().qr.session.files!.svg));
+assert.ok(text(app).includes("TFTIMER SESSION"));
+await press("\x1b");
+await press("3", "\r");
+assert.equal(home().qr.red.payload, 'tftimer-team:1:{"p":[{"id":2,"n":"Roman","r":"D"},{"id":5,"n":"Buko","r":"A"}]}');
+assert.ok(text(app).includes("TFTIMER TEAM"));
+await press("\x1b");
 
-// Start session → Live → record 10:8
-await app.onKey(K.enter);
+// 4. Start a session → Live
+await press("1", "\r");
 await settle();
-assert.equal(app.view, "live");
-const id = app.live!.sessionId;
+assert.ok(home().live.active);
+assert.ok(text(app).includes("1 Live session"));
+const id = home().live.state!.detail.session.id;
+
+// 5. Record 10 : 8
 await score("10", "8");
 await settle();
 assert.equal(app.status, S.matchSaved(1));
 let d = await api.session(id);
 assert.equal(d.matches.length, 1);
 assert.deepEqual([d.matches[0].score?.team1, d.matches[0].score?.team2, d.matches[0].winner], [10, 8, 1]);
+assert.equal(home().live.state!.deltas.size, 4);
 
-// switch roles → server lineup positions follow
-await app.onKey(key("w"));
-await settle();
-d = await api.session(id);
-assert.equal(d.session.lineup.team1.find((p) => p.name === "Buko")!.position, "defence");
-
-// double-save guard: commit then hold the response 3 s, client timeout 1 s
+// 6. Double-save guard: commit then hold the response 3 s, client timeout 1 s
 await post("/_mock/fault", { mode: "commitThenTimeout", path: "/sessions/*/matches", times: 1, delay_ms: 3000 });
 await score("7", "10");
 await settle();
@@ -109,12 +128,51 @@ assert.equal(app.status, S.matchSaved(2));
 d = await api.session(id);
 assert.equal(d.matches.length, 2); // no duplicate
 
-// end
-await app.onKey(key("e"));
-await app.onKey(key("y"));
+// 7. Anonymous second app sees the same live session, cannot record
+const anon = new TftimerApi({ server, timeoutMs: 1000 });
+const anonTerm = new StubTerm();
+anonTerm.rows = 60;
+anonTerm.cols = 120;
+const { app: app2 } = makeApp({
+  api: anon as unknown as FakeApi,
+  term: anonTerm,
+  session: new SessionService(anon, () => new Date()),
+  now: () => new Date(),
+});
+const settle2 = async () => {
+  for (let i = 0; i < 400; i++) {
+    await new Promise((r) => setTimeout(r, 25));
+    if (!app2.loading) {
+      await new Promise((r) => setTimeout(r, 25));
+      if (!app2.loading) return;
+    }
+  }
+  throw new Error("settle timeout");
+};
+await app2.home.enter();
+await settle2();
+assert.ok(app2.home.live.active);
+assert.equal(app2.home.live.state!.detail.session.id, id);
+await app2.onKey(key("r"));
+assert.equal(app2.status, S.keyNeeded);
+
+// 8. First app refreshes
+await press("u");
 await settle();
-assert.equal(app.view, "home");
+assert.ok(home().live.active);
+assert.equal(home().live.state!.detail.matches.length, 2);
+
+// 9. End the session
+await press("e", "y");
+await settle();
+assert.equal(home().live.active, false);
 assert.ok(app.status.startsWith("Session ended"));
 d = await api.session(id);
 assert.notEqual(d.session.duration, "Ongoing");
+
+// 10. Anonymous app notices the end
+await app2.onKey(key("u"));
+await settle2();
+assert.equal(app2.home.live.active, false);
+assert.equal(app2.status, S.liveEnded);
 console.log("e2e ok");
