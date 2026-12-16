@@ -1,6 +1,6 @@
 # tftimer-tui — design
 
-Date: 2026-12-16 · Status: approved by owner (conversation), awaiting builder check
+Date: 2026-12-16 · Status: approved by owner, builder check done
 
 ## Intent / why
 
@@ -62,6 +62,11 @@ The UI shows the file path.
   The key is only needed for starting/recording. Without it the QR features still work and the UI tells the user
   that a key is needed to start a session. The key is never logged or printed.
 
+## Decided after builder check (owner)
+
+- **Picker always needs 4 players** (as in the mobile app): `⏎`/Continue is enabled only when all 4 slots are filled. Team QR and Session QR therefore always have a full lineup (still validated: ids must exist, so a player that is only added as new and not yet created blocks QR with a message).
+- **Quitting from Live does nothing special:** no warning and no resume. A session left open is finished in the web/mobile app.
+
 ## Non-goals
 
 - Owning or following a session started from a QR. Match edit/delete. Stats screens. Admin features. Events.
@@ -108,7 +113,7 @@ The UI shows the file path.
   Home's three entries all go to Picker and only change the default action offered on Teams.
 - Keys (vim + arrows): `/` search, `tab` Recent/Favorites, `1-4` assign the highlighted player to a slot
   (1 Red D, 2 Red A, 3 Blue A, 4 Blue D), `f` favorite, `l` last lineup, `⏎` continue, `esc` back, `q` quit.
-- Favorites and the last-used QR dir are stored in `~/.config/tftimer-tui/favorites.json`.
+- Favorites are stored in `~/.config/tftimer-tui/favorites.json`. `qr_dir` comes only from env/config (the UI never changes it).
 - Copy follows the mobile app's wording where it exists (Team Red / Team Blue, "Choose two players per team.",
   "D = Defense · A = Attack").
 - Double-save guard as in the mobile app: on a timeout of `POST …/matches` or `POST /sessions`, check
