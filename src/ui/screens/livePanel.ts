@@ -234,7 +234,7 @@ export class LivePanel {
       return;
     }
     const id = st.detail.session.id;
-    const n = st.detail.matches.length + 1;
+    let n = st.detail.matches.length + 1;
     const r = await app.withLoading(S.saving, async () => {
       const res = await app.deps.session.recordMatch(id, lineup, s1, s2, st.knownMatchIds, st.retryPending);
       if (res.ok) {
@@ -245,6 +245,8 @@ export class LivePanel {
         this.field = 0;
         try {
           await this.load(id);
+          const pos = this.state?.detail.matches.filter((m) => m.id <= res.matchId).length;
+          if (pos && this.state?.knownMatchIds.has(res.matchId)) n = pos;
         } catch {
           /* the match is saved; a failed reload is ignored */
         }

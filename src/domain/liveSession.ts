@@ -11,7 +11,8 @@ export const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
 /** Ongoing and started at most 6 h ago. */
 export function isLive(s: { duration: string; startedAt: string }, now: Date): boolean {
-  return isOngoing(s) && elapsedMs(s.startedAt, now) <= STALE_AFTER_MS;
+  // negated `>` so an unparsable start time (NaN) is not treated as stale
+  return isOngoing(s) && !(elapsedMs(s.startedAt, now) > STALE_AFTER_MS);
 }
 
 /** Player id → Elo change over the session (first `ratingBefore` → last `rating`, match ids ascending). */
