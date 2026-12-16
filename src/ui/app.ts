@@ -7,13 +7,14 @@ import type { FavoritesStore } from "../favorites";
 import type { SessionService } from "../session";
 import { S } from "../strings";
 import { ansi, styleHelp, truncate, visibleWidth, type Key, type TermLike } from "../term";
+import { HomeTabs } from "./screens/homeTabs";
 import { HomeScreen } from "./screens/home";
 import { LiveScreen } from "./screens/live";
 import { PickerScreen } from "./screens/picker";
 import { QrScreen } from "./screens/qr";
 import { TeamsScreen } from "./screens/teams";
 
-export type View = "home" | "picker" | "teams" | "qr" | "live";
+export type View = "tabs" | "home" | "picker" | "teams" | "qr" | "live";
 export type Intent = "start" | "team-qr" | "session-qr";
 import type { QrKind } from "./qrContent";
 export type { QrKind };
@@ -67,7 +68,7 @@ const STATUS_BG = 236;
 
 export class App {
   readonly deps: Required<AppDeps>;
-  view: View = "home";
+  view: View = "tabs";
   status = "";
   loading = false;
   draft: Draft = { intent: "start", slots: emptySlots(), newPlayers: [], roster: null, lastSession: null };
@@ -88,6 +89,7 @@ export class App {
       ...deps,
     };
     this.screens = {
+      tabs: new HomeTabs(this),
       home: new HomeScreen(this),
       picker: new PickerScreen(this),
       teams: new TeamsScreen(this),
@@ -96,12 +98,16 @@ export class App {
     };
   }
 
+  get home(): HomeTabs {
+    return this.screens.tabs as HomeTabs;
+  }
+
   async run(): Promise<void> {
     const { term } = this.deps;
     term.start();
     term.onKey((k) => void this.onKey(k));
     term.onResized(() => this.render());
-    await this.navigate("home");
+    await this.navigate("tabs");
     this.render();
   }
 

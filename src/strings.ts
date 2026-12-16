@@ -44,6 +44,13 @@ export const S = {
   redQr: "Red QR",
   blueQr: "Blue QR",
   sessionQr: "Session QR",
+  tabLiveSession: "Live session",
+  tabRedQr: "Team Red QR",
+  tabBlueQr: "Team Blue QR",
+  helpTable: (action: string, refresh: boolean) =>
+    `j/k move · a/s/d/f RD/RA/BA/BD · / search · ⏎ ${action}${refresh ? " · u refresh" : ""} · 1-4 tab · h/l prev/next · q quit`,
+  helpTableSearch: "type filter · ⏎ done · esc clear",
+  helpQrTab: "esc back · 1-4 tab · h/l prev/next · q quit",
   qrNeedsIds: (names: string[]) => `QR needs players that exist on the server: ${names.join(", ")}.`,
   qrTitleTeam: (team: string) => `${team} · scan in TFTimer → Scan team`,
   qrTitleSession: "New session · scan in TFTimer → Scan QR code",
