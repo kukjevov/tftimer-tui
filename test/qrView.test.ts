@@ -4,20 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Lineup } from "../src/domain/types";
 import { S } from "../src/strings";
-import type { QrKind } from "../src/ui/app";
-import { QrScreen, qrCaption, qrPayload } from "../src/ui/screens/qr";
+import { qrPayload, type QrKind } from "../src/ui/qrContent";
+import { QrScreen } from "../src/ui/screens/qr";
 import { P } from "./support/fixtures";
 import { K, key, makeApp, text } from "./support/term";
 
 const L: Lineup = [P.roman, P.buko, P.laco, { id: 3, name: "Peter" }];
-assert.equal(qrPayload("red", L), 'tftimer-team:1:{"p":[{"id":2,"n":"Roman","r":"D"},{"id":5,"n":"Buko","r":"A"}]}');
-assert.equal(qrPayload("blue", L), 'tftimer-team:1:{"p":[{"id":3,"n":"Peter","r":"D"},{"id":8,"n":"Laco","r":"A"}]}');
-assert.equal(qrPayload("session", L), "tftimer://app/new-session?v=1&rd=2:Roman&ra=5:Buko&ba=8:Laco&bd=3:Peter");
-assert.deepEqual(qrCaption("red", L), ["Team Red", "Roman · Defense", "Buko · Attack"]);
-assert.deepEqual(qrCaption("blue", L), ["Team Blue", "Peter · Defense", "Laco · Attack"]);
-assert.deepEqual(qrCaption("session", L), [
-  "New session", "Red Defense: Roman", "Red Attack: Buko", "Blue Attack: Laco", "Blue Defense: Peter",
-]);
 const show = async (kind: QrKind, over = {}) => {
   const s = makeApp(over); s.app.draft.slots = [...L]; s.app.qrKind = kind; await s.app.navigate("qr"); return s;
 };

@@ -15,7 +15,8 @@ import { TeamsScreen } from "./screens/teams";
 
 export type View = "home" | "picker" | "teams" | "qr" | "live";
 export type Intent = "start" | "team-qr" | "session-qr";
-export type QrKind = "red" | "blue" | "session";
+import type { QrKind } from "./qrContent";
+export type { QrKind };
 
 export interface Draft {
   intent: Intent;

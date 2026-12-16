@@ -1,24 +1,11 @@
-import { sessionLinkOf } from "../../domain/sessionLink";
-import { encodeTeamCode, teamCodeOf } from "../../domain/teamCode";
 import type { Lineup, QrMatrix } from "../../domain/types";
 import { qrMatrix } from "../../qr/matrix";
 import { qrFileBase, saveQr } from "../../qr/files";
 import { qrTerminalSize, renderQrLines } from "../../qr/terminal";
 import { S } from "../../strings";
 import { ansi, type Key } from "../../term";
-import type { App, QrKind, Screen } from "../app";
-
-export function qrPayload(kind: QrKind, l: Lineup): string | null {
-  if (kind === "session") return sessionLinkOf(l);
-  const code = teamCodeOf(l, kind);
-  return code ? encodeTeamCode(code) : null;
-}
-
-export function qrCaption(kind: QrKind, l: Lineup): string[] {
-  if (kind === "session") return [S.newSession, ...l.map((p, i) => `${S.slotLabels[i]}: ${p.name}`)];
-  const [d, a] = kind === "red" ? [l[0], l[1]] : [l[3], l[2]];
-  return [kind === "red" ? S.teamRed : S.teamBlue, S.cardLine(d.name, S.defense), S.cardLine(a.name, S.attack)];
-}
+import type { App, Screen } from "../app";
+import { qrCaption, qrNames, qrPayload } from "../qrContent";
 
 /** Hard-wraps `s` into lines of at most `width` characters (paths have no spaces to break at). */
 function wrap(s: string, width: number): string[] {
@@ -44,8 +31,7 @@ export class QrScreen implements Screen {
     this.matrix = null;
     if (!this.payload) return;
     this.matrix = qrMatrix(this.payload);
-    const names = kind === "session" ? l.map((p) => p.name) : kind === "red" ? [l[0].name, l[1].name] : [l[3].name, l[2].name];
-    const base = qrFileBase(kind === "session" ? "session" : "team", names, app.deps.now());
+        const base = qrFileBase(kind === "session" ? "session" : "team", qrNames(kind, l), app.deps.now());
     try {
       this.files = saveQr(app.deps.config.qrDir, base, this.matrix, qrCaption(kind, l));
     } catch (e) {
