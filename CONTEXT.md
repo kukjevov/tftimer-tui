@@ -139,7 +139,16 @@ The parser is a flat `key: value` subset (no YAML dependency).
 - Codec parity: `test/teamCode.test.ts`, `test/sessionLink.test.ts` port the mobile app's vectors (diacritics, spaces,
   `:`, `&`, `+`, `"`, `'`, `(`, emoji).
 - Tests never touch `https://tftimer.win`; the API tests use a fake `fetch`.
-- E2E smoke against the mobile mock server (`scripts/e2e.mjs`, `test/e2e/mock.e2e.ts`) is Task 18, not yet written.
+- E2E smoke (`npm run e2e`, NOT part of `npm test`): `scripts/e2e.mjs` bundles `test/e2e/mock.e2e.ts` and drives a real `App`
+  + real `TftimerApi` against the mobile mock server (Home → Picker → Teams → Session QR → Live → record, switch roles,
+  commit-then-timeout double-save guard → end). Env: `TFTIMER_E2E_SERVER` (hostname must be `localhost`/`127.0.0.1`, else
+  exit 1 "e2e refuses non-local servers" before any request) and `TFTIMER_E2E_KEY` (mock user key; missing env → exit 2).
+  It resets the mock via `POST /_mock/reset`. Start the mock first (`~/git/tftimer-mobile/tool/mock_server/README.md`):
+  ```bash
+  export TFT_MOCK_USER_KEY=tft_mock_$(openssl rand -hex 8) TFT_MOCK_ADMIN_KEY=tft_mock_$(openssl rand -hex 8) TFT_MOCK_EVENT_KEY=tft_mock_$(openssl rand -hex 8)
+  (cd ~/git/tftimer-mobile && source ~/dev-tools/flutter-env.sh && dart run tool/mock_server/bin/mock_server.dart &)
+  TFTIMER_E2E_SERVER=http://localhost:8787 TFTIMER_E2E_KEY=$TFT_MOCK_USER_KEY npm run e2e   # expect: e2e ok
+  ```
 
 ## Commands
 
@@ -150,6 +159,7 @@ npm test               # all tests
 npm test -- qr         # one test file
 npm run build          # dist/tui.js, dist/action-open-ui.js
 npm run dev            # node dist/tui.js
+npm run e2e            # smoke vs mock server (needs TFTIMER_E2E_SERVER, TFTIMER_E2E_KEY)
 ```
 
 Mock server for development: see `README.md` (Development section). Use `TFTIMER_SERVER=http://localhost:8787`.
@@ -182,3 +192,4 @@ Mock server for development: see `README.md` (Development section). Use `TFTIMER
   switch roles, swap sides, end session).
 - Config file + env overrides, favorites file, double-save guard, terminal restore on every exit path.
 - Docs: `README.md`, `config.example.yaml` (placeholder key only), `AGENTS.md`, `CONTEXT.md`.
+- E2E smoke against the mobile mock server (`npm run e2e`, `scripts/e2e.mjs`, `test/e2e/mock.e2e.ts`); refuses non-local hosts.
