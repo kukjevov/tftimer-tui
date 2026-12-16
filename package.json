@@ -1,0 +1,22 @@
+{
+  "name": "herdr-plugin-tftimer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Herdr plugin: TFTimer TUI (pick players, team/session QR, live session)",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
+    "dev": "node dist/tui.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.24.2",
+    "qrcode-generator": "^2.0.4",
+    "typescript": "^5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.24.2": true
+  }
+}
