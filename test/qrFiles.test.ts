@@ -83,3 +83,7 @@ function idatOf(png: Buffer): Buffer {
 }
 
 console.log("qrFiles ok");
+{ const m: QrMatrix = [[true, false], [false, true]]; // title above the QR, lines below
+  const svg = renderSvg(m, ["below"], { module: 4, quiet: 1, head: ["TITLE"] });
+  assert.ok(svg.indexOf("TITLE") < svg.indexOf('fill="#000"') && svg.indexOf('fill="#000"') < svg.indexOf("below"));
+  assert.ok(Number(/height="(\d+)"/.exec(svg)![1]) > (2 + 2) * 4); }

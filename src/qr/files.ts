@@ -54,11 +54,11 @@ export function qrFileBase(kind: "team" | "session", names: string[], at: Date):
 }
 
 /** Creates `dir` recursively and writes `<base>.png` and `<base>.svg`. Throws on write failure. */
-export function saveQr(dir: string, base: string, m: QrMatrix, caption: string[]): { png: string; svg: string } {
+export function saveQr(dir: string, base: string, m: QrMatrix, caption: string[], head: string[] = []): { png: string; svg: string } {
   mkdirSync(dir, { recursive: true });
   const png = join(dir, `${base}.png`);
   const svg = join(dir, `${base}.svg`);
   writeFileSync(png, encodePng(m));
-  writeFileSync(svg, renderSvg(m, caption));
+  writeFileSync(svg, renderSvg(m, caption, { head }));
   return { png, svg };
 }
