@@ -195,7 +195,7 @@ Mock server for development: see `README.md` (Development section). Use `TFTIMER
 None blocks use; pick them up when touching the area.
 
 - Layout: a pane shorter than the QR path tail still cuts paths; the SVG caption is not fitted to the image width. The Live record dialog / end prompt always stay visible (matches and the web-app hint shrink first).
-- Dead domain code kept on purpose (owner decision, 2026-12-17): since the home tabs, the lineup helpers (`selectedCount`, `swapSlots`, `shuffleLineup`, `switchRoles`, `swapSides`), the roster helpers (`needsAddRow`, `newPlayerFromQuery`, `addNewPlayer`), the balance helpers (`winChanceOf`, `candidateSplits`, `seedRoles`, `balanceLineup`) and `SessionService.setLineup` are only used by their tests.
+- Dead domain code kept for now (builder call 2026-12-17, pending owner review; the removed features may return): since the home tabs, the lineup helpers (`selectedCount`, `swapSlots`, `shuffleLineup`, `switchRoles`, `swapSides`), the roster helpers (`needsAddRow`, `newPlayerFromQuery`, `addNewPlayer`), the balance helpers (`winChanceOf`, `candidateSplits`, `seedRoles`, `balanceLineup`) and `SessionService.setLineup` are only used by their tests.
 - Copy outside `S`: API fallbacks `Invalid response from the server.` / `Request failed (HTTP n).`.
 - Robustness: `loadConfig` can throw if the config path is unreadable/a directory; a server response of the wrong JSON shape surfaces as `TypeError` (→ `S.loadFailed`) instead of
   `ApiError`; `encodeURIComponent` throws on a name with a lone UTF-16 surrogate (Dart writes U+FFFD); a QR payload over
