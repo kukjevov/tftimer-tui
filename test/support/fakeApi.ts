@@ -7,6 +7,7 @@ import {
   type MatchView,
   type NewMatch,
   type SessionDetail,
+  type SessionRatings,
   type SessionView,
 } from "../../src/api";
 import type { PlayerListItem, TeamEntry, TeamPlayer } from "../../src/domain/types";
@@ -22,7 +23,7 @@ const serverTime = (d: Date): string =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 
 /**
- * In-memory ApiClient. Call names: "GET /players", "GET /sessions?limit=N", "GET /sessions/<id>",
+ * In-memory ApiClient. Call names: "GET /players", "GET /sessions?limit=N", "GET /sessions/<id>", "GET /sessions/<id>/ratings",
  * "POST /elo/predict", "POST /sessions", "POST /sessions/<id>/matches", "PUT /sessions/<id>/lineup",
  * "PATCH /sessions/<id>".
  */
@@ -31,6 +32,7 @@ export class FakeApi implements ApiClient {
   calls: RecordedCall[] = [];
   playersData: PlayerListItem[] = players.map((p) => ({ ...p }));
   sessionsData: SessionView[] = [lastSession];
+  ratingsData: Map<number, SessionRatings> = new Map();
   predictFn: (t1: number[], t2: number[], sessionId?: number) => number = () => 0.42773;
   failWith: (call: string) => ApiError | null = () => null;
   commitThenFail: (call: string) => ApiError | null = () => null;
@@ -98,6 +100,11 @@ export class FakeApi implements ApiClient {
     await this.enter(`GET /sessions/${id}`);
     const session = this.find(id);
     return { session, matches: [...(this.matches.get(id) ?? [])], matchCount: session.matchCount };
+  }
+
+  async sessionRatings(id: number): Promise<SessionRatings> {
+    await this.enter(`GET /sessions/${id}/ratings`);
+    return this.ratingsData.get(id) ?? new Map();
   }
 
   async predict(team1: number[], team2: number[], sessionId?: number): Promise<number> {

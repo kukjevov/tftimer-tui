@@ -36,3 +36,20 @@ export const lastSession: SessionView = {
   lineup: { team1: [tp(P.roman), tp(P.buko)], team2: [tp(P.peter), tp(P.laco)] },
   matchCount: 3,
 };
+
+/** A fresh ongoing session (started 2026-12-16 08:18:37), 2 + 2 with positions. */
+export function ongoingSession(over: Partial<SessionView> = {}): SessionView {
+  const t1 = [{ ...tp(P.roman), position: "defence" as const }, { ...tp(P.buko), position: "attack" as const }];
+  const t2 = [{ ...tp(P.laco), position: "attack" as const }, { ...tp(P.peter), position: "defence" as const }];
+  return {
+    id: 275,
+    startedAt: "2026-12-16 08:18:37",
+    duration: "Ongoing",
+    durationS: null,
+    team1: t1.map((p) => ({ ...p })),
+    team2: t2.map((p) => ({ ...p })),
+    lineup: { team1: t1.map((p) => ({ ...p })), team2: t2.map((p) => ({ ...p })) },
+    matchCount: 0,
+    ...over,
+  };
+}

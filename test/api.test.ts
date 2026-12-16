@@ -194,4 +194,17 @@ const t2 = [
   assert.equal(userMessage(new Error("boom")), S.loadFailed);
 }
 
+{
+  // sessionRatings: public GET, string keys → numeric map
+  respond(200, { "591": [{ match_id: 591, player: { id: 2, name: "Roman" }, rating: 1012.4, rating_before: 1010.1 }] });
+  const r = await api.sessionRatings(274);
+  assert.deepEqual([last().method, last().url], ["GET", "http://localhost:8787/sessions/274/ratings"]);
+  assert.equal(last().headers.Authorization, undefined);
+  assert.deepEqual([...r.entries()], [[591, [{ matchId: 591, player: { id: 2, name: "Roman" }, rating: 1012.4, ratingBefore: 1010.1 }]]]);
+  respond(200, {});
+  assert.equal((await api.sessionRatings(1)).size, 0);
+  respond(200, { abc: [] });
+  await assert.rejects(api.sessionRatings(1), (e: unknown) => e instanceof ApiError && e.kind === "invalidResponse");
+}
+
 console.log("api ok");

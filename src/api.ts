@@ -97,11 +97,22 @@ export interface ApiOptions {
   timeoutMs?: number;
 }
 
+export interface MatchRating {
+  matchId: number;
+  player: { id: number; name: string };
+  rating: number;
+  ratingBefore: number;
+}
+
+/** match id → ratings of that match (`GET /sessions/{id}/ratings`). */
+export type SessionRatings = Map<number, MatchRating[]>;
+
 export interface ApiClient {
   readonly hasKey: boolean;
   players(): Promise<PlayerListItem[]>;
   sessions(limit: number): Promise<SessionView[]>;
   session(id: number): Promise<SessionDetail>;
+  sessionRatings(sessionId: number): Promise<SessionRatings>;
   predict(team1: number[], team2: number[], sessionId?: number): Promise<number>;
   createSession(team1: TeamEntry[], team2: TeamEntry[]): Promise<CreatedSession>;
   setLineup(sessionId: number, team1: TeamEntry[], team2: TeamEntry[]): Promise<SessionView>;
@@ -207,6 +218,26 @@ export class TftimerApi implements ApiClient {
       `/sessions/${id}`,
     );
     return { session: toSession(d.session), matches: d.matches.map(toMatch), matchCount: d.match_count };
+  }
+
+  async sessionRatings(sessionId: number): Promise<SessionRatings> {
+    const wire = await this.request<
+      Record<string, { match_id: number; player: { id: number; name: string }; rating: number; rating_before: number }[]>
+    >("GET", `/sessions/${sessionId}/ratings`);
+    const out: SessionRatings = new Map();
+    for (const [key, rows] of Object.entries(wire)) {
+      if (!/^\d+$/.test(key)) throw new ApiError("invalidResponse", "Invalid response from the server.");
+      out.set(
+        Number(key),
+        rows.map((r) => ({
+          matchId: r.match_id,
+          player: { id: r.player.id, name: r.player.name },
+          rating: r.rating,
+          ratingBefore: r.rating_before,
+        })),
+      );
+    }
+    return out;
   }
 
   async predict(team1: number[], team2: number[], sessionId?: number): Promise<number> {
